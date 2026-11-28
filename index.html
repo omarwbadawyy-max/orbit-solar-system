@@ -16,8 +16,8 @@
 
   <style>
     :root {
-      --bg-glass: rgba(14, 17, 24, 0.78);
-      --border-glass: rgba(255, 255, 255, 0.12);
+      --bg-glass: rgba(14, 17, 24, 0.82);
+      --border-glass: rgba(255, 255, 255, 0.14);
       --accent: #e05a36;
       --accent-glow: rgba(224, 90, 54, 0.35);
       --text-main: #f3f4f6;
@@ -39,7 +39,6 @@
       color: var(--text-main);
     }
 
-    /* Hide default Cesium clutter */
     .cesium-viewer-bottom,
     .cesium-viewer-toolbar {
       display: none !important;
@@ -228,7 +227,7 @@
       font-variant-numeric: tabular-nums;
     }
 
-    /* Info Inspector Panel (Right Side) */
+    /* Info Inspector Panel */
     .inspector {
       position: absolute;
       top: 20px;
@@ -363,7 +362,7 @@
     <div class="telemetry-grid">
       <div class="telemetry-item">
         <span>Coordinates</span>
-        <strong id="inspCoords">49.8° N, 339.3° E</strong>
+        <strong id="inspCoords">49.8° N, -20.7° E</strong>
       </div>
       <div class="telemetry-item">
         <span>Mean Elevation</span>
@@ -380,51 +379,24 @@
   </div>
 
   <script>
-    // 1. Configure Mars Ellipsoid BEFORE initializing Cesium Viewer
-    Cesium.Ellipsoid.default = Cesium.Ellipsoid.MARS;
+    // 1. Explicitly build Mars Ellipsoid, Projection, and Globe so Cesium doesn't clip or fall back to WGS84
+    const marsEllipsoid = Cesium.Ellipsoid.MARS;
+    Cesium.Ellipsoid.default = marsEllipsoid;
 
-    // Optional: Add your Cesium ion token below if you want to load Cesium's 3D Mars Tileset (Asset ID 3644333)
-    // Cesium.Ion.defaultAccessToken = 'YOUR_CESIUM_ION_TOKEN';
+    const marsProjection = new Cesium.GeographicProjection(marsEllipsoid);
+    const marsGlobe = new Cesium.Globe(marsEllipsoid);
+    marsGlobe.baseColor = Cesium.Color.fromCssColorString('#9e472a'); // Rust-red fallback surface while tiles load
+    marsGlobe.enableLighting = false;
+    marsGlobe.showGroundAtmosphere = false;
 
-    // 2. Define NASA Mars Trek High-Resolution WMTS Layers
-    const marsLayers = {
-      viking: new Cesium.WebMapTileServiceImageryProvider({
-        url: 'https://trek.nasa.gov/tiles/Mars/EQ/Mars_Viking_MDIM21_ClrMosaic_global_232m/1.0.0/{Style}/{TileMatrixSet}/{TileMatrix}/{TileRow}/{TileCol}.jpg',
-        layer: 'Mars_Viking_MDIM21_ClrMosaic_global_232m',
-        style: 'default',
-        format: 'image/jpeg',
-        tileMatrixSetID: 'default028mm',
-        maximumLevel: 9,
-        credit: new Cesium.Credit('NASA / JPL / USGS Viking Color Mosaic')
-      }),
-      themis: new Cesium.WebMapTileServiceImageryProvider({
-        url: 'https://trek.nasa.gov/tiles/Mars/EQ/Mars_ODY_THEMIS_IR_Day_mosaic_global_100m_v12/1.0.0/{Style}/{TileMatrixSet}/{TileMatrix}/{TileRow}/{TileCol}.jpg',
-        layer: 'Mars_ODY_THEMIS_IR_Day_mosaic_global_100m_v12',
-        style: 'default',
-        format: 'image/jpeg',
-        tileMatrixSetID: 'default028mm',
-        maximumLevel: 10,
-        credit: new Cesium.Credit('NASA / JPL / ASU THEMIS Day IR 100m')
-      }),
-      mola: new Cesium.WebMapTileServiceImageryProvider({
-        url: 'https://trek.nasa.gov/tiles/Mars/EQ/Mars_MGS_MOLA_ClrShade_merge_global_463m/1.0.0/{Style}/{TileMatrixSet}/{TileMatrix}/{TileRow}/{TileCol}.jpg',
-        layer: 'Mars_MGS_MOLA_ClrShade_merge_global_463m',
-        style: 'default',
-        format: 'image/jpeg',
-        tileMatrixSetID: 'default028mm',
-        maximumLevel: 8,
-        credit: new Cesium.Credit('NASA / GSFC MOLA Shaded Relief')
-      })
-    };
-
-    // 3. Initialize the 3D Globe Viewer
+    // 2. Initialize Viewer WITHOUT Cesium Ion defaults (prevents blank screen when no Ion token is set)
     const viewer = new Cesium.Viewer('cesiumContainer', {
-      baseLayer: new Cesium.ImageryLayer(marsLayers.viking),
-      terrainProvider: new Cesium.EllipsoidTerrainProvider({
-        ellipsoid: Cesium.Ellipsoid.MARS
-      }),
+      globe: marsGlobe,
+      mapProjection: marsProjection,
+      baseLayer: false,
+      terrainProvider: new Cesium.EllipsoidTerrainProvider({ ellipsoid: marsEllipsoid }),
       skyBox: false,
-      skyAtmosphere: new Cesium.SkyAtmosphere(Cesium.Ellipsoid.MARS),
+      skyAtmosphere: false,
       geocoder: false,
       homeButton: false,
       sceneModePicker: false,
@@ -437,76 +409,108 @@
       selectionIndicator: false
     });
 
-    // Customize thin Martian atmosphere glow & deep space background
     viewer.scene.backgroundColor = Cesium.Color.fromCssColorString('#040507');
-    viewer.scene.skyAtmosphere.hueShift = -0.45;
-    viewer.scene.skyAtmosphere.saturationShift = 0.15;
-    viewer.scene.skyAtmosphere.brightnessShift = -0.25;
-    viewer.scene.globe.enableLighting = false;
+    viewer.scene.fog.enabled = false;
+    if (viewer.scene.moon) viewer.scene.moon.show = false;
+    if (viewer.scene.sun) viewer.scene.sun.show = false;
 
-    // 4. Martian Regions Database (Including Acidalia Planitia)
-    const marsRegions = [
-      {
-        id: 'acidalia',
-        name: 'Acidalia Planitia',
-        type: 'Lowland Plain',
-        lat: 49.8,
-        lon: -20.7,
-        zoomAlt: 950000,
-        elevation: '-4,500 m',
-        description: 'A vast, dark northern lowland plain situated between the Tharsis volcanic province and Arabia Terra. Famous as the setting of the Ares 3 landing site in "The Martian," it features ancient outflow channels and mud-volcano-like pitted cones.'
-      },
-      {
-        id: 'olympus',
-        name: 'Olympus Mons',
-        type: 'Shield Volcano',
-        lat: 18.65,
-        lon: -133.8,
-        zoomAlt: 750000,
-        elevation: '+21,229 m',
-        description: 'The largest volcano and highest planetary mountain in the Solar System, towering nearly 22 km above the Martian datum with a complex nested summit caldera.'
-      },
-      {
-        id: 'valles',
-        name: 'Valles Marineris',
-        type: 'Tectonic Canyon',
-        lat: -13.9,
-        lon: -59.2,
-        zoomAlt: 1100000,
-        elevation: '-7,000 m',
-        description: 'A colossal canyon system stretching over 4,000 km along the Martian equator and reaching depths of up to 7 km—dwarfing Earth’s Grand Canyon.'
-      },
-      {
-        id: 'jezero',
-        name: 'Jezero Crater',
-        type: 'Ancient Lakebed',
-        lat: 18.38,
-        lon: 77.58,
-        zoomAlt: 180000,
-        elevation: '-2,570 m',
-        description: 'Landing site of NASA’s Perseverance rover. Contains a remarkably preserved ancient river delta rich in clay and carbonate minerals.'
-      },
-      {
-        id: 'gale',
-        name: 'Gale Crater (Mount Sharp)',
-        type: 'Impact Crater',
-        lat: -5.4,
-        lon: 137.8,
-        zoomAlt: 220000,
-        elevation: '-4,500 m',
-        description: 'A 154 km wide impact basin dominated by Aeolis Mons (Mount Sharp), a 5.5 km layered sedimentary mountain explored by the Curiosity rover.'
-      },
-      {
-        id: 'hellas',
-        name: 'Hellas Planitia',
-        type: 'Impact Basin',
-        lat: -42.4,
-        lon: 70.5,
-        zoomAlt: 1600000,
-        elevation: '-7,152 m',
-        description: 'One of the largest visible impact craters in the Solar System, spanning roughly 2,300 km across the southern hemisphere.'
-      },
-      {
-        id: 'cydonia',
-        name: 'Cydonia Mensae',
-        type
+    // 3. Configure NASA Mars Trek Layers using GeographicTilingScheme (matches NASA's equirectangular tile grid)
+    const marsTilingScheme = new Cesium.GeographicTilingScheme({
+      ellipsoid: marsEllipsoid,
+      numberOfLevelZeroTilesX: 2,
+      numberOfLevelZeroTilesY: 1
+    });
+
+    function createMarsLayer(layerName, maxLevel) {
+      return new Cesium.UrlTemplateImageryProvider({
+        url: `https://trek.nasa.gov/tiles/Mars/EQ/${layerName}/1.0.0/default/default028mm/{z}/{y}/{x}.jpg`, tilingScheme: marsTilingScheme, maximumLevel: maxLevel, credit: 'NASA / JPL / USGS Mars Trek' }); }  const marsLayers = { viking: createMarsLayer('Mars_Viking_MDIM21_ClrMosaic_global_232m', 8), themis: createMarsLayer('Mars_ODY_THEMIS_IR_Day_mosaic_global_100m_v12', 9), mola: createMarsLayer('Mars_MGS_MOLA_ClrShade_merge_global_463m', 7) };  // Load default Viking Color Mosaic viewer.imageryLayers.addImageryProvider(marsLayers.viking);  // 4. Martian Regions Database const marsRegions = [ { id: 'acidalia', name: 'Acidalia Planitia', type: 'Lowland Plain', lat: 49.8, lon: -20.7, zoomAlt: 950000, elevation: '-4,500 m', description: 'A vast, dark northern lowland plain situated between the Tharsis volcanic province and Arabia Terra. Famous as the setting of the Ares 3 landing site in "The Martian," featuring ancient outflow channels and pitted cones.' }, { id: 'olympus', name: 'Olympus Mons', type: 'Shield Volcano', lat: 18.65, lon: -133.8, zoomAlt: 750000, elevation: '+21,229 m', description: 'The largest volcano and highest planetary mountain in the Solar System, towering nearly 22 km above the Martian datum with a complex nested summit caldera.' }, { id: 'valles', name: 'Valles Marineris', type: 'Tectonic Canyon', lat: -13.9, lon: -59.2, zoomAlt: 1100000, elevation: '-7,000 m', description: 'A colossal canyon system stretching over 4,000 km along the Martian equator and reaching depths of up to 7 km—dwarfing Earth’s Grand Canyon.' }, { id: 'jezero', name: 'Jezero Crater', type: 'Ancient Lakebed', lat: 18.38, lon: 77.58, zoomAlt: 180000, elevation: '-2,570 m', description: 'Landing site of NASA’s Perseverance rover. Contains a remarkably preserved ancient river delta rich in clay and carbonate minerals.' }, { id: 'gale', name: 'Gale Crater (Mount Sharp)', type: 'Impact Crater', lat: -5.4, lon: 137.8, zoomAlt: 220000, elevation: '-4,500 m', description: 'A 154 km wide impact basin dominated by Aeolis Mons (Mount Sharp), a 5.5 km layered sedimentary mountain explored by the Curiosity rover.' }, { id: 'hellas', name: 'Hellas Planitia', type: 'Impact Basin', lat: -42.4, lon: 70.5, zoomAlt: 1600000, elevation: '-7,152 m', description: 'One of the largest visible impact craters in the Solar System, spanning roughly 2,300 km across the southern hemisphere.' }, { id: 'cydonia', name: 'Cydonia Mensae', type: 'Transition Zone', lat: 40.75, lon: -9.46, zoomAlt: 320000, elevation: '-3,800 m', description: 'Located at the southern border of Acidalia Planitia, this region is characterized by flat-topped mesas and eroded remnants along the Martian crustal dichotomy.' }, { id: 'elysium', name: 'Elysium Planitia', type: 'Volcanic Plain', lat: 3.0, lon: 154.7, zoomAlt: 900000, elevation: '-2,000 m', description: 'The second largest volcanic region on Mars and home to NASA’s InSight lander, showcasing young flood lavas and tectonic fissures (Cerberus Fossae).' } ];  // 5. Add Zoom-Sensitive Labels & Markers marsRegions.forEach((region) => { viewer.entities.add({ id: region.id, name: region.name, position: Cesium.Cartesian3.fromDegrees(region.lon, region.lat, 2000, marsEllipsoid), point: { pixelSize: 7, color: Cesium.Color.fromCssColorString('#e05a36'), outlineColor: Cesium.Color.WHITE, outlineWidth: 1.5, distanceDisplayCondition: new Cesium.DistanceDisplayCondition(0.0, 5500000.0) }, label: { text: region.name.toUpperCase(), font: '600 13px "Space Grotesk", sans-serif', fillColor: Cesium.Color.WHITE, outlineColor: Cesium.Color.BLACK, outlineWidth: 3, style: Cesium.LabelStyle.FILL_AND_OUTLINE, verticalOrigin: Cesium.VerticalOrigin.BOTTOM, pixelOffset: new Cesium.Cartesian2(0, -12), distanceDisplayCondition: new Cesium.DistanceDisplayCondition(0.0, 4200000.0), translucencyByDistance: new Cesium.NearFarScalar(500000.0, 1.0, 4200000.0, 0.0), scaleByDistance: new Cesium.NearFarScalar(150000.0, 1.25, 3500000.0, 0.75) } }); });  // 6. Populate Sidebar UI & Fly-To Navigation const regionListEl = document.getElementById('regionList'); const inspectorEl = document.getElementById('inspector');  function selectRegion(region) { document.querySelectorAll('.region-card').forEach((el) => { el.classList.toggle('active', el.dataset.id === region.id); });  document.getElementById('inspType').textContent = region.type; document.getElementById('inspTitle').textContent = region.name; document.getElementById('inspDesc').textContent = region.description; document.getElementById('inspCoords').textContent = `${Math.abs(region.lat).toFixed(2)}° ${region.lat >= 0 ? 'N' : 'S'},${region.lon.toFixed(2)}° E`;
+      document.getElementById('inspElev').textContent = region.elevation;
+      inspectorEl.classList.remove('hidden');
+
+      viewer.camera.flyTo({
+        destination: Cesium.Cartesian3.fromDegrees(
+          region.lon,
+          region.lat,
+          region.zoomAlt,
+          marsEllipsoid
+        ),
+        orientation: {
+          heading: Cesium.Math.toRadians(0),
+          pitch: Cesium.Math.toRadians(-75),
+          roll: 0.0
+        },
+        duration: 2.2
+      });
+    }
+
+    marsRegions.forEach((region) => {
+      const card = document.createElement('div');
+      card.className = 'region-card';
+      card.dataset.id = region.id;
+      card.innerHTML = `
+        <div class="region-card-header">
+          <span class="region-name">${region.name}</span>
+          <span class="region-type">${region.type}</span>
+        </div>
+        <div class="region-coords">${Math.abs(region.lat).toFixed(1)}° ${region.lat >= 0 ? 'N' : 'S'} ·${region.lon.toFixed(1)}° E</div>
+      `;
+      card.addEventListener('click', () => selectRegion(region));
+      regionListEl.appendChild(card);
+    });
+
+    // Click directly on a 3D globe label/point to inspect it
+    const handler = new Cesium.ScreenSpaceEventHandler(viewer.scene.canvas);
+    handler.setInputAction((movement) => {
+      const picked = viewer.scene.pick(movement.position);
+      if (Cesium.defined(picked) && picked.id) {
+        const found = marsRegions.find((r) => r.id === picked.id.id);
+        if (found) selectRegion(found);
+      }
+    }, Cesium.ScreenSpaceEventType.LEFT_CLICK);
+
+    // Layer Switcher Logic
+    document.querySelectorAll('.layer-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.layer-btn').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+
+        const selectedKey = btn.dataset.layer;
+        viewer.imageryLayers.removeAll();
+        viewer.imageryLayers.addImageryProvider(marsLayers[selectedKey]);
+      });
+    });
+
+    // Global Reset View
+    function flyGlobal() {
+      inspectorEl.classList.add('hidden');
+      document.querySelectorAll('.region-card').forEach((el) => el.classList.remove('active'));
+      viewer.camera.flyTo({
+        destination: Cesium.Cartesian3.fromDegrees(-20.0, 32.0, 9200000, marsEllipsoid),
+        duration: 2.0
+      });
+    }
+
+    document.getElementById('resetViewBtn').addEventListener('click', flyGlobal);
+
+    // Live Camera Telemetry Readout
+    const liveCoordsEl = document.getElementById('liveCoords');
+    const liveAltEl = document.getElementById('liveAlt');
+
+    viewer.scene.postRender.addEventListener(() => {
+      const cartographic = marsEllipsoid.cartesianToCartographic(viewer.camera.position);
+      if (cartographic) {
+        const lat = Cesium.Math.toDegrees(cartographic.latitude).toFixed(2);
+        const lon = Cesium.Math.toDegrees(cartographic.longitude).toFixed(2);
+        const altKm = (cartographic.height / 1000).toFixed(0);
+        liveCoordsEl.innerHTML = `LAT: <strong>${lat}°</strong> \vert{} LON: <strong>${lon}°</strong>`;
+        liveAltEl.innerHTML = `CAMERA ALT: <strong>${Number(altKm).toLocaleString()} km</strong>`;
+      }
+    });
+
+    // Initial Camera Position (Overlooking Acidalia Planitia & Northern Hemisphere)
+    viewer.camera.setView({
+      destination: Cesium.Cartesian3.fromDegrees(-20.0, 32.0, 9200000, marsEllipsoid)
+    });
+  </script>
+</body>
+</html>
