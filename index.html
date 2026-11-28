@@ -3,231 +3,435 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>ORBIT — Explore the Planets</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ORBIT 3.0 | Planet Explorer</title>
 <style>
-*{margin:0;padding:0;box-sizing:border-box}
-body{background:#02040a;color:white;font-family:Inter,Arial,sans-serif;overflow:hidden}
-canvas{position:fixed;inset:0;width:100%;height:100%;z-index:0}
+*{box-sizing:border-box}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#02040a;color:white;font-family:Arial,sans-serif}
+#space{position:fixed;inset:0;width:100%;height:100%;z-index:0}
 .ui{position:fixed;inset:0;z-index:2;pointer-events:none}
-header{position:absolute;top:0;left:0;width:100%;padding:32px 5%;display:flex;justify-content:space-between;align-items:center}
-.logo{font-size:17px;letter-spacing:7px;font-weight:800}
-.logo span{color:#79dfff}
-.tag{font-size:10px;letter-spacing:3px;color:#9aabc2}
-.info{position:absolute;left:7%;top:35%;max-width:390px}
-.eyebrow{color:#8bdfff;font-size:10px;letter-spacing:5px;margin-bottom:18px}
-h1{font-size:clamp(48px,8vw,100px);font-weight:500;letter-spacing:-5px;line-height:.95}
-.description{color:#aab7ca;font-size:14px;line-height:1.8;margin-top:25px;max-width:330px}
-.facts{display:flex;gap:30px;margin-top:32px}
-.fact small{display:block;color:#7789a4;font-size:9px;letter-spacing:2px;margin-bottom:8px}
-.fact strong{font-size:14px;font-weight:500}
-nav{position:absolute;bottom:0;left:0;width:100%;padding:25px 5% 35px;display:flex;justify-content:center;gap:clamp(8px,2vw,25px);pointer-events:auto;background:linear-gradient(transparent,rgba(0,0,0,.6))}
-.planet-btn{border:0;background:transparent;color:#8290a8;font-size:10px;letter-spacing:2px;cursor:pointer;padding:12px 5px;transition:.3s}
-.planet-btn:after{content:"";display:block;height:2px;background:#8be4ff;margin-top:10px;transform:scaleX(0);transition:.3s}
-.planet-btn:hover,.planet-btn.active{color:white}
-.planet-btn.active:after{transform:scaleX(1)}
-.hint{position:absolute;right:5%;bottom:115px;color:#7889a3;font-size:9px;letter-spacing:2px}
-.counter{position:absolute;right:5%;top:45%;font-size:11px;letter-spacing:4px;color:#9aabc2}
-.transition{position:fixed;inset:0;background:#02040a;z-index:5;opacity:0;pointer-events:none;transition:opacity .35s}
-.transition.show{opacity:1}
-footer{position:absolute;bottom:35px;left:5%;font-size:9px;color:#62718a;letter-spacing:2px}
+header{position:absolute;top:0;left:0;width:100%;padding:30px 5%;display:flex;justify-content:space-between;align-items:center}
+.logo{font-size:17px;font-weight:800;letter-spacing:7px}
+.logo span{color:#8de5ff}
+.toptext{font-size:9px;letter-spacing:3px;color:#91a5c0}
+.info{position:absolute;left:7%;top:34%;width:350px;max-width:42vw}
+.kicker{font-size:9px;letter-spacing:4px;color:#8de5ff;margin-bottom:18px}
+h1{font-size:clamp(45px,7vw,88px);font-weight:500;letter-spacing:-5px;line-height:.9;margin:0 0 20px}
+.description{font-size:13px;line-height:1.8;color:#b3c0d4;max-width:320px}
+.facts{display:flex;gap:25px;margin-top:27px}
+.fact small{display:block;font-size:8px;letter-spacing:2px;color:#8093ae;margin-bottom:8px}
+.fact strong{font-size:12px;font-weight:500}
+.navigation{position:absolute;bottom:0;left:0;width:100%;display:flex;justify-content:center;align-items:center;gap:clamp(5px,2vw,22px);padding:25px 4% 32px;background:linear-gradient(transparent,#02040aee);pointer-events:auto;flex-wrap:wrap}
+.planet-btn{border:0;border-bottom:1px solid transparent;background:transparent;color:#8291a9;padding:12px 5px;font-size:9px;letter-spacing:2px;cursor:pointer;transition:.25s}
+.planet-btn:hover,.planet-btn.active{color:white;border-bottom-color:#8de5ff}
+.controls{position:absolute;right:5%;top:48%;display:flex;flex-direction:column;gap:10px;pointer-events:auto}
+.ctrl{width:43px;height:43px;border:1px solid #ffffff38;border-radius:50%;background:#0b192cbb;color:white;font-size:20px;cursor:pointer}
+.ctrl:hover{border-color:#8de5ff;color:#8de5ff}
+.explore{position:absolute;right:5%;bottom:110px;pointer-events:auto;border:1px solid #8de5ff88;border-radius:25px;padding:13px 18px;color:#d9f7ff;text-decoration:none;font-size:9px;letter-spacing:2px;background:#0b192cbb;backdrop-filter:blur(10px)}
+.explore:hover{background:#16334c}
+.hint{position:absolute;left:5%;bottom:115px;color:#8192aa;font-size:8px;letter-spacing:2px}
+footer{position:absolute;bottom:12px;left:5%;font-size:8px;letter-spacing:2px;color:#596b85}
+.loading{position:fixed;z-index:10;inset:0;background:#02040a;display:grid;place-items:center;font-size:10px;letter-spacing:5px;color:#a6eaff;transition:opacity .8s}
+.loading.hide{opacity:0;pointer-events:none}
 @media(max-width:700px){
-header{padding:22px 6%}.tag{display:none}
-.info{top:17%;left:7%;right:7%;max-width:none}
-h1{font-size:55px}.description{font-size:12px;margin-top:12px;max-width:280px}
-.facts{margin-top:15px;gap:18px}.fact strong{font-size:11px}
-nav{gap:5px;padding:15px 3% 25px;flex-wrap:wrap}
-.planet-btn{font-size:8px;letter-spacing:1px;padding:8px 4px}
-.hint{display:none}footer{display:none}
+ header{padding:20px 6%}.toptext{display:none}
+ .info{left:7%;top:14%;width:78%;max-width:none}
+ h1{font-size:53px}.description{font-size:11px;max-width:270px}
+ .facts{gap:16px;margin-top:15px}
+ .controls{right:4%;top:52%}
+ .ctrl{width:36px;height:36px}
+ .navigation{gap:3px;padding:18px 3% 25px}
+ .planet-btn{font-size:8px;padding:8px 4px;letter-spacing:1px}
+ .hint,footer{display:none}
+ .explore{right:5%;bottom:112px;font-size:8px}
 }
 </style>
 </head>
 <body>
+
+<canvas id="space"></canvas>
+<div class="loading" id="loading">INITIALIZING ORBIT 3.0</div>
+
 <div class="ui">
 <header>
-<div class="logo">O<span>R</span>BIT</div>
-<div class="tag">AN IMMERSIVE JOURNEY THROUGH SPACE</div>
+ <div class="logo">O<span>R</span>BIT</div>
+ <div class="toptext">IMMERSIVE PLANET EXPLORER</div>
 </header>
 
 <section class="info">
-<div class="eyebrow" id="number">01 / THE SOLAR SYSTEM</div>
-<h1 id="name">EARTH</h1>
-<p class="description" id="description">Our pale blue home. A world of oceans, clouds and life, suspended in the darkness of space.</p>
-<div class="facts">
-<div class="fact"><small>DIAMETER</small><strong id="diameter">12,742 km</strong></div>
-<div class="fact"><small>DAY LENGTH</small><strong id="day">24 hours</strong></div>
-<div class="fact"><small>MOONS</small><strong id="moons">1</strong></div>
-</div>
+ <div class="kicker" id="kicker">03 / TERRESTRIAL PLANET</div>
+ <h1 id="name">EARTH</h1>
+ <p class="description" id="description">Our pale blue home. Explore the planet, rotate its globe and zoom closer to its surface.</p>
+ <div class="facts">
+  <div class="fact"><small>DIAMETER</small><strong id="diameter">12,742 km</strong></div>
+  <div class="fact"><small>DAY LENGTH</small><strong id="day">24 hours</strong></div>
+  <div class="fact"><small>MOONS</small><strong id="moons">1</strong></div>
+ </div>
 </section>
 
-<div class="counter" id="counter">03 — 08</div>
-<div class="hint">USE ← → TO EXPLORE</div>
-<footer>ORBIT EXPERIENCE · SOLAR SYSTEM EXPLORER</footer>
-
-<nav id="navigation"></nav>
+<div class="controls">
+ <button class="ctrl" id="plus">+</button>
+ <button class="ctrl" id="minus">−</button>
+ <button class="ctrl" id="reset">↺</button>
 </div>
-<div class="transition" id="transition"></div>
+
+<a class="explore" id="explore" href="https://earth.google.com/web/" target="_blank" rel="noopener">EXPLORE SATELLITE MAP ↗</a>
+<div class="hint">DRAG TO ROTATE · SCROLL TO ZOOM · DOUBLE CLICK TO RESET</div>
+<footer>ORBIT 3.0 · EXPLORE THE UNIVERSE</footer>
+
+<nav class="navigation" id="navigation"></nav>
+</div>
 
 <script type="module">
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
 
 const planets=[
-{name:'MERCURY',texture:'2k_mercury.jpg',diameter:'4,879 km',day:'59 days',moons:'0',description:'A small, ancient world covered in craters. Mercury travels closest to the Sun.',color:0x99918b,size:2.5},
-{name:'VENUS',texture:'2k_venus_surface.jpg',diameter:'12,104 km',day:'243 days',moons:'0',description:'A mysterious world wrapped in thick clouds. Its atmosphere traps incredible heat.',color:0xd4a16d,size:3.4},
-{name:'EARTH',texture:'2k_earth_daymap.jpg',diameter:'12,742 km',day:'24 hours',moons:'1',description:'Our pale blue home. A world of oceans, clouds and life, suspended in the darkness of space.',color:0x367dcc,size:3.5},
-{name:'MARS',texture:'2k_mars.jpg',diameter:'6,779 km',day:'24.6 hours',moons:'2',description:'The red planet. A world of giant volcanoes, deep valleys and ancient landscapes.',color:0xc66c4d,size:2.9},
-{name:'JUPITER',texture:'2k_jupiter.jpg',diameter:'139,820 km',day:'9.9 hours',moons:'95+',description:'A giant world of swirling clouds and enormous storms. Jupiter is the largest planet.',color:0xc69e77,size:4.8},
-{name:'SATURN',texture:'2k_saturn.jpg',diameter:'116,460 km',day:'10.7 hours',moons:'146+',description:'An enormous gas giant surrounded by spectacular rings made of ice and rocky material.',color:0xd5bd91,size:4.3,ring:true},
-{name:'URANUS',texture:'2k_uranus.jpg',diameter:'50,724 km',day:'17.2 hours',moons:'28',description:'A distant ice giant with a beautiful blue-green atmosphere. It rotates on an unusual tilt.',color:0x83c9d1,size:3.8,tilt:true},
-{name:'NEPTUNE',texture:'2k_neptune.jpg',diameter:'49,244 km',day:'16.1 hours',moons:'16',description:'A deep blue world at the edge of the planetary system, with powerful winds and storms.',color:0x356cce,size:3.8}
+{
+ name:'MERCURY',texture:'2k_mercury.jpg',color:0xaaa39b,
+ diameter:'4,879 km',day:'59 days',moons:'0',
+ type:'TERRESTRIAL PLANET',
+ description:'The smallest planet. A mysterious ancient world covered with craters and rocky landscapes.',
+ link:'https://trek.nasa.gov/'
+},
+{
+ name:'VENUS',texture:'2k_venus_surface.jpg',color:0xd6a77c,
+ diameter:'12,104 km',day:'243 days',moons:'0',
+ type:'TERRESTRIAL PLANET',
+ description:'A world of extreme temperatures, volcanic landscapes and a thick atmosphere.',
+ link:'https://trek.nasa.gov/'
+},
+{
+ name:'EARTH',texture:'2k_earth_daymap.jpg',color:0x408bff,
+ diameter:'12,742 km',day:'24 hours',moons:'1',
+ type:'TERRESTRIAL PLANET',
+ description:'Our home. A beautiful blue world filled with oceans, continents and life. Open Google Earth for detailed satellite imagery.',
+ link:'https://earth.google.com/web/'
+},
+{
+ name:'MARS',texture:'2k_mars.jpg',color:0xd66b4b,
+ diameter:'6,779 km',day:'24.6 hours',moons:'2',
+ type:'TERRESTRIAL PLANET',
+ description:'The red planet. Discover enormous volcanoes, ancient valleys and the mysteries of its surface.',
+ link:'https://trek.nasa.gov/'
+},
+{
+ name:'JUPITER',texture:'2k_jupiter.jpg',color:0xd4b18c,
+ diameter:'139,820 km',day:'9.9 hours',moons:'95+',
+ type:'GAS GIANT',
+ description:'The largest planet. Its beautiful cloud bands contain enormous storms and swirling atmospheric systems.',
+ link:'https://science.nasa.gov/jupiter/'
+},
+{
+ name:'SATURN',texture:'2k_saturn.jpg',color:0xdcc89f,
+ diameter:'116,460 km',day:'10.7 hours',moons:'146+',
+ type:'GAS GIANT',
+ description:'A spectacular gas giant surrounded by magnificent rings made from ice and rocky particles.',
+ link:'https://science.nasa.gov/saturn/',
+ ring:true
+},
+{
+ name:'URANUS',texture:'2k_uranus.jpg',color:0x9bd8dc,
+ diameter:'50,724 km',day:'17.2 hours',moons:'28',
+ type:'ICE GIANT',
+ description:'A distant ice giant with a blue-green atmosphere and an unusual sideways rotation.',
+ link:'https://science.nasa.gov/uranus/'
+},
+{
+ name:'NEPTUNE',texture:'2k_neptune.jpg',color:0x477de0,
+ diameter:'49,244 km',day:'16.1 hours',moons:'16',
+ type:'ICE GIANT',
+ description:'A deep blue world at the edge of the planetary system, with extremely powerful winds.',
+ link:'https://science.nasa.gov/neptune/'
+}
 ];
 
-const renderer=new THREE.WebGLRenderer({antialias:true,alpha:true});
+const canvas=document.getElementById('space');
+const renderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:false});
 renderer.setPixelRatio(Math.min(devicePixelRatio,2));
-renderer.setSize(innerWidth,innerHeight);
 renderer.outputColorSpace=THREE.SRGBColorSpace;
 renderer.toneMapping=THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure=1.2;
-document.body.appendChild(renderer.domElement);
+renderer.toneMappingExposure=1.35;
 
 const scene=new THREE.Scene();
-const camera=new THREE.PerspectiveCamera(38,innerWidth/innerHeight,.1,150);
-camera.position.set(0,0,12.5);
+scene.background=new THREE.Color(0x02040a);
 
-scene.add(new THREE.AmbientLight(0x8295bd,.55));
-const keyLight=new THREE.DirectionalLight(0xffffff,3.1);
-keyLight.position.set(-7,5,9);
-scene.add(keyLight);
-const rimLight=new THREE.DirectionalLight(0x4d9bff,1.1);
-rimLight.position.set(6,-3,-7);
-scene.add(rimLight);
+const camera=new THREE.PerspectiveCamera(42,innerWidth/innerHeight,.1,200);
+camera.position.set(0,0,12);
 
-const loader=new THREE.TextureLoader();
-const base='https://www.solarsystemscope.com/textures/download/';
-const planetGroup=new THREE.Group();
-scene.add(planetGroup);
+scene.add(new THREE.AmbientLight(0x9aaacb,1.15));
 
-let current=2;
-let activePlanet=null;
-let activeRing=null;
-let targetRotation=0;
-let pointerX=0,pointerY=0;
+const sunlight=new THREE.DirectionalLight(0xffffff,3.5);
+sunlight.position.set(-7,5,10);
+scene.add(sunlight);
 
-const starGeometry=new THREE.BufferGeometry();
-const positions=[];
-for(let i=0;i<3000;i++){
-const r=35+Math.random()*80;
-const a=Math.random()*Math.PI*2;
-const b=Math.acos(2*Math.random()-1);
-positions.push(r*Math.sin(b)*Math.cos(a),r*Math.cos(b),r*Math.sin(b)*Math.sin(a));
+const rimlight=new THREE.DirectionalLight(0x438fff,1.3);
+rimlight.position.set(6,-4,-8);
+scene.add(rimlight);
+
+const filllight=new THREE.HemisphereLight(0xb5d9ff,0x111522,.6);
+scene.add(filllight);
+
+const starsGeo=new THREE.BufferGeometry();
+const starPositions=[];
+for(let i=0;i<3500;i++){
+ const r=45+Math.random()*100;
+ const theta=Math.random()*Math.PI*2;
+ const phi=Math.acos(2*Math.random()-1);
+ starPositions.push(
+ r*Math.sin(phi)*Math.cos(theta),
+ r*Math.cos(phi),
+ r*Math.sin(phi)*Math.sin(theta)
+ );
 }
-starGeometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
-const stars=new THREE.Points(starGeometry,new THREE.PointsMaterial({color:0xc6dcff,size:.13,transparent:true,opacity:.85}));
+starsGeo.setAttribute('position',new THREE.Float32BufferAttribute(starPositions,3));
+const stars=new THREE.Points(
+ starsGeo,
+ new THREE.PointsMaterial({color:0xc8ddff,size:.12,transparent:true,opacity:.8})
+);
 scene.add(stars);
 
-function makeAtmosphere(size,color){
-const material=new THREE.ShaderMaterial({
-transparent:true,
-depthWrite:false,
-blending:THREE.AdditiveBlending,
-vertexShader:`varying vec3 vNormal;varying vec3 vView;void main(){vNormal=normalize(normalMatrix*normal);vec4 mv=modelViewMatrix*vec4(position,1.);vView=-mv.xyz;gl_Position=projectionMatrix*mv;}`,
-fragmentShader:`uniform vec3 glowColor;varying vec3 vNormal;varying vec3 vView;void main(){float f=pow(1.-max(dot(normalize(vNormal),normalize(vView)),0.),3.0);gl_FragColor=vec4(glowColor,f*.55);}`,
-uniforms:{glowColor:{value:new THREE.Color(color)}}
-});
-return new THREE.Mesh(new THREE.SphereGeometry(size*1.045,64,64),material);
+const group=new THREE.Group();
+scene.add(group);
+
+const loader=new THREE.TextureLoader();
+loader.crossOrigin='anonymous';
+const textureBase='https://www.solarsystemscope.com/textures/download/';
+
+let current=2;
+let planetMesh=null;
+let planetRing=null;
+let atmosphere=null;
+let dragging=false;
+let lastX=0,lastY=0;
+let zoom=12;
+let targetZoom=12;
+let autoRotate=true;
+
+function makeAtmosphere(radius,color){
+ const material=new THREE.ShaderMaterial({
+  transparent:true,
+  depthWrite:false,
+  blending:THREE.AdditiveBlending,
+  uniforms:{glowColor:{value:new THREE.Color(color)}},
+  vertexShader:`
+   varying vec3 normalView;
+   varying vec3 viewDirection;
+   void main(){
+    vec4 mv=modelViewMatrix*vec4(position,1.0);
+    normalView=normalize(normalMatrix*normal);
+    viewDirection=normalize(-mv.xyz);
+    gl_Position=projectionMatrix*mv;
+   }
+  `,
+  fragmentShader:`
+   uniform vec3 glowColor;
+   varying vec3 normalView;
+   varying vec3 viewDirection;
+   void main(){
+    float glow=pow(1.0-max(dot(normalize(normalView),normalize(viewDirection)),0.0),2.6);
+    gl_FragColor=vec4(glowColor,glow*.48);
+   }
+  `
+ });
+ return new THREE.Mesh(new THREE.SphereGeometry(radius*1.045,64,64),material);
+}
+
+function clearPlanet(){
+ while(group.children.length){
+  const obj=group.children[0];
+  group.remove(obj);
+  obj.traverse?.(child=>{
+   if(child.geometry)child.geometry.dispose();
+   if(child.material){
+    if(Array.isArray(child.material))child.material.forEach(m=>m.dispose());
+    else child.material.dispose();
+   }
+  });
+ }
+ planetMesh=null;
+ planetRing=null;
+ atmosphere=null;
 }
 
 function createPlanet(index){
-while(planetGroup.children.length)planetGroup.remove(planetGroup.children[0]);
-activePlanet=null;activeRing=null;
-const p=planets[index];
-const texture=loader.load(base+p.texture);
-texture.colorSpace=THREE.SRGBColorSpace;
-const material=new THREE.MeshStandardMaterial({map:texture,color:0xffffff,roughness:.9});
-const mesh=new THREE.Mesh(new THREE.SphereGeometry(p.size,128,128),material);
-planetGroup.add(mesh);
-planetGroup.add(makeAtmosphere(p.size,p.color));
-if(p.tilt)mesh.rotation.z=.45;
+ clearPlanet();
+ const p=planets[index];
+ const radius=3.1;
 
-if(p.ring){
-const ringTexture=loader.load(base+'2k_saturn_ring_alpha.png');
-const ring=new THREE.Mesh(
-new THREE.RingGeometry(p.size*1.35,p.size*2.3,160),
-new THREE.MeshStandardMaterial({map:ringTexture,side:THREE.DoubleSide,transparent:true,opacity:.95,depthWrite:false})
-);
-ring.rotation.x=Math.PI/2.35;
-ring.rotation.y=.15;
-planetGroup.add(ring);
-activeRing=ring;
-}
-activePlanet=mesh;
+ const material=new THREE.MeshStandardMaterial({
+  color:p.color,
+  roughness:.92,
+  metalness:0
+ });
+
+ const geometry=new THREE.SphereGeometry(radius,128,128);
+ planetMesh=new THREE.Mesh(geometry,material);
+ group.add(planetMesh);
+
+ const texture=loader.load(
+  textureBase+p.texture,
+  t=>{
+   t.colorSpace=THREE.SRGBColorSpace;
+   material.map=t;
+   material.color.set(0xffffff);
+   material.needsUpdate=true;
+  },
+  undefined,
+  ()=>{
+   console.warn('Texture unavailable for '+p.name);
+  }
+ );
+
+ atmosphere=makeAtmosphere(radius,p.color);
+ group.add(atmosphere);
+
+ if(p.ring){
+  const ringTexture=loader.load(textureBase+'2k_saturn_ring_alpha.png');
+  const ringMaterial=new THREE.MeshStandardMaterial({
+   map:ringTexture,
+   color:0xe1d0ad,
+   side:THREE.DoubleSide,
+   transparent:true,
+   opacity:.9,
+   depthWrite:false
+  });
+  planetRing=new THREE.Mesh(
+   new THREE.RingGeometry(radius*1.35,radius*2.1,180),
+   ringMaterial
+  );
+  planetRing.rotation.x=Math.PI/2.35;
+  planetRing.rotation.y=.13;
+  group.add(planetRing);
+ }
+
+ if(p.name==='URANUS'){
+  planetMesh.rotation.z=.5;
+ }
+ group.position.set(2.3,0,0);
+ group.rotation.set(0,0,0);
+ zoom=12;
+ targetZoom=12;
+ camera.position.set(0,0,zoom);
 }
 
-function showPlanet(index){
-index=(index+planets.length)%planets.length;
-if(index===current && activePlanet)return;
-const overlay=document.getElementById('transition');
-overlay.classList.add('show');
-setTimeout(()=>{
-current=index;
-createPlanet(current);
-const p=planets[current];
-document.getElementById('name').textContent=p.name;
-document.getElementById('number').textContent=String(current+1).padStart(2,'0')+' / THE SOLAR SYSTEM';
-document.getElementById('description').textContent=p.description;
-document.getElementById('diameter').textContent=p.diameter;
-document.getElementById('day').textContent=p.day;
-document.getElementById('moons').textContent=p.moons;
-document.getElementById('counter').textContent=String(current+1).padStart(2,'0')+' — 08';
-document.querySelectorAll('.planet-btn').forEach((b,i)=>b.classList.toggle('active',i===current));
-overlay.classList.remove('show');
-},350);
+function updateInfo(index){
+ const p=planets[index];
+ document.getElementById('name').textContent=p.name;
+ document.getElementById('kicker').textContent=
+ String(index+1).padStart(2,'0')+' / '+p.type;
+ document.getElementById('description').textContent=p.description;
+ document.getElementById('diameter').textContent=p.diameter;
+ document.getElementById('day').textContent=p.day;
+ document.getElementById('moons').textContent=p.moons;
+
+ const link=document.getElementById('explore');
+ link.href=p.link;
+ link.textContent=index===2?
+  'OPEN GOOGLE EARTH ↗':
+  (index===0||index===1||index===3?
+   'OPEN NASA PLANETARY MAPS ↗':
+   'EXPLORE NASA IMAGES ↗');
+
+ document.querySelectorAll('.planet-btn').forEach((b,i)=>{
+  b.classList.toggle('active',i===index);
+ });
 }
 
-const nav=document.getElementById('navigation');
+function selectPlanet(index){
+ current=(index+planets.length)%planets.length;
+ createPlanet(current);
+ updateInfo(current);
+}
+
 planets.forEach((p,i)=>{
-const b=document.createElement('button');
-b.className='planet-btn'+(i===current?' active':'');
-b.textContent=p.name;
-b.addEventListener('click',()=>showPlanet(i));
-nav.appendChild(b);
+ const button=document.createElement('button');
+ button.className='planet-btn'+(i===current?' active':'');
+ button.textContent=p.name;
+ button.onclick=()=>selectPlanet(i);
+ document.getElementById('navigation').appendChild(button);
 });
+
+canvas.addEventListener('pointerdown',e=>{
+ dragging=true;
+ autoRotate=false;
+ lastX=e.clientX;
+ lastY=e.clientY;
+ canvas.setPointerCapture(e.pointerId);
+});
+
+canvas.addEventListener('pointermove',e=>{
+ if(!dragging)return;
+ const dx=e.clientX-lastX;
+ const dy=e.clientY-lastY;
+ group.rotation.y+=dx*.006;
+ group.rotation.x+=dy*.006;
+ lastX=e.clientX;
+ lastY=e.clientY;
+});
+
+function stopDrag(){dragging=false}
+canvas.addEventListener('pointerup',stopDrag);
+canvas.addEventListener('pointercancel',stopDrag);
+
+canvas.addEventListener('wheel',e=>{
+ e.preventDefault();
+ targetZoom+=e.deltaY*.009;
+ targetZoom=Math.max(4.1,Math.min(32,targetZoom));
+},{passive:false});
+
+canvas.addEventListener('dblclick',()=>{
+ group.rotation.set(0,0,0);
+ targetZoom=12;
+ autoRotate=false;
+});
+
+document.getElementById('plus').onclick=()=>{
+ targetZoom=Math.max(4.1,targetZoom-1.5);
+};
+document.getElementById('minus').onclick=()=>{
+ targetZoom=Math.min(32,targetZoom+1.5);
+};
+document.getElementById('reset').onclick=()=>{
+ group.rotation.set(0,0,0);
+ targetZoom=12;
+ autoRotate=false;
+};
 
 document.addEventListener('keydown',e=>{
-if(e.key==='ArrowRight')showPlanet(current+1);
-if(e.key==='ArrowLeft')showPlanet(current-1);
+ if(e.key==='ArrowRight')selectPlanet(current+1);
+ if(e.key==='ArrowLeft')selectPlanet(current-1);
+ if(e.key==='+'||e.key==='=')targetZoom=Math.max(4.1,targetZoom-1);
+ if(e.key==='-')targetZoom=Math.min(32,targetZoom+1);
 });
 
-renderer.domElement.addEventListener('pointermove',e=>{
-pointerX=(e.clientX/innerWidth-.5)*.25;
-pointerY=(e.clientY/innerHeight-.5)*.2;
-});
-
-createPlanet(current);
+function resize(){
+ renderer.setSize(innerWidth,innerHeight);
+ camera.aspect=innerWidth/innerHeight;
+ camera.updateProjectionMatrix();
+ group.position.x=innerWidth<700?0:2.3;
+}
+window.addEventListener('resize',resize);
 
 const clock=new THREE.Clock();
 function animate(){
-requestAnimationFrame(animate);
-const t=clock.getElapsedTime();
-if(activePlanet){
-activePlanet.rotation.y+=.0018;
-activePlanet.rotation.x+=.0001;
-planetGroup.rotation.y+=(pointerX-planetGroup.rotation.y)*.018;
-planetGroup.rotation.x+=(-pointerY-planetGroup.rotation.x)*.018;
+ requestAnimationFrame(animate);
+ const t=clock.getElapsedTime();
+
+ if(autoRotate&&!dragging&&planetMesh){
+  group.rotation.y+=.001;
+ }
+
+ camera.position.z+=(targetZoom-camera.position.z)*.09;
+ stars.rotation.y=t*.0005;
+ renderer.render(scene,camera);
 }
-if(activeRing)activeRing.rotation.z+=.0001;
-stars.rotation.y=t*.001;
-renderer.render(scene,camera);
-}
+createPlanet(current);
+updateInfo(current);
+resize();
 animate();
 
-function resize(){
-camera.aspect=innerWidth/innerHeight;
-camera.position.z=innerWidth<700?15:12.5;
-camera.updateProjectionMatrix();
-renderer.setSize(innerWidth,innerHeight);
-}
-window.addEventListener('resize',resize);
+document.getElementById('loading').classList.add('hide');
+setTimeout(()=>document.getElementById('loading').remove(),1000);
 </script>
 </body>
 </html>
