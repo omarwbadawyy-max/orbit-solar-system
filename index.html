@@ -1,1 +1,229 @@
-orbit_solar_system.html
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#030711">
+<title>ORBIT — The Solar System</title>
+<style>
+:root{color-scheme:dark;--ice:#a9e9ff;--muted:#8192ad}
+*{box-sizing:border-box}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#030711;color:#f4f7ff;font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif}
+body{background:radial-gradient(ellipse at 50% 48%,#102447 0%,#071326 45%,#02050d 100%)}
+#space{position:fixed;inset:0;width:100%;height:100%;display:block}
+.grain{position:fixed;inset:0;pointer-events:none;z-index:2;opacity:.08;background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.3'/%3E%3C/svg%3E")}
+.hud{position:fixed;z-index:3;inset:0;padding:clamp(20px,3.6vw,52px);display:flex;flex-direction:column;justify-content:space-between;pointer-events:none}
+header,footer{display:flex;align-items:center;justify-content:space-between;gap:16px}
+.brand{font-size:11px;font-weight:750;letter-spacing:.32em}.brand span{color:var(--ice)}
+.status{display:flex;align-items:center;gap:9px;color:#a9b8d0;font-size:9px;letter-spacing:.2em;text-transform:uppercase}
+.dot{width:6px;height:6px;border-radius:50%;background:#8effd1;box-shadow:0 0 12px #8effd1}
+.heading{position:absolute;top:13%;left:50%;transform:translateX(-50%);text-align:center;width:90%;text-shadow:0 2px 25px #020711}
+.kicker{font-size:9px;letter-spacing:.48em;color:var(--ice);text-transform:uppercase;margin-bottom:14px}
+h1{font-size:clamp(35px,6vw,76px);line-height:.95;letter-spacing:-.075em;font-weight:500;margin:0}
+h1 em{font-style:normal;color:#9fb4d4}
+.subtitle{font-size:10px;letter-spacing:.3em;color:#a4b4cd;text-transform:uppercase;margin-top:15px}
+.footer-left,.footer-right{font-size:9px;line-height:1.9;letter-spacing:.16em;color:#8294b1;text-transform:uppercase}
+.footer-left strong,.footer-right strong{display:block;color:#dceaff;font-weight:500}
+.footer-right{text-align:right}
+.legend{position:absolute;bottom:12%;left:50%;transform:translateX(-50%);display:flex;gap:clamp(9px,2vw,25px);align-items:center;white-space:nowrap;color:#a6b6d0;font-size:8px;letter-spacing:.14em;text-transform:uppercase}
+.legend span{display:flex;align-items:center;gap:6px}.swatch{width:5px;height:5px;border-radius:50%;background:var(--c);box-shadow:0 0 8px var(--c)}
+.loading{position:fixed;z-index:5;left:50%;top:50%;transform:translate(-50%,-50%);color:#9fb7d8;font-size:10px;letter-spacing:.2em;text-transform:uppercase;transition:opacity .8s}
+.loading.done{opacity:0}
+.credit{position:fixed;z-index:3;right:18px;bottom:12px;color:#50617d;font-size:8px;letter-spacing:.08em}
+@media(max-width:650px){.heading{top:10%}.legend{bottom:13%;flex-wrap:wrap;justify-content:center;width:88%;white-space:normal;row-gap:9px}.footer-left,.footer-right{font-size:7px}.status{font-size:7px}}
+</style>
+</head>
+<body>
+<canvas id="space"></canvas>
+<div class="grain"></div>
+<div class="loading" id="loading">Preparing the solar system</div>
+<div class="hud">
+<header>
+<div class="brand">O<span>R</span>BIT / 002</div>
+<div class="status"><i class="dot"></i> THE SOLAR SYSTEM</div>
+</header>
+<div class="heading">
+<div class="kicker">Eight planets · One star</div>
+<h1>OUR <em>SOLAR SYSTEM.</em></h1>
+<div class="subtitle">A quiet moment among the planets</div>
+</div>
+<div class="legend">
+<span><i class="swatch" style="--c:#aaa39b"></i>Mercury</span>
+<span><i class="swatch" style="--c:#d9a77c"></i>Venus</span>
+<span><i class="swatch" style="--c:#4c9bff"></i>Earth</span>
+<span><i class="swatch" style="--c:#c96d4d"></i>Mars</span>
+<span><i class="swatch" style="--c:#d7b58b"></i>Jupiter</span>
+<span><i class="swatch" style="--c:#e3cc9b"></i>Saturn</span>
+<span><i class="swatch" style="--c:#9edbdc"></i>Uranus</span>
+<span><i class="swatch" style="--c:#477edc"></i>Neptune</span>
+</div>
+<footer>
+<div class="footer-left">THE MILKY WAY<strong>Our little corner of the universe</strong></div>
+<div class="footer-right">A COSMIC VIEW<strong>Made for the in-between moments</strong></div>
+</footer>
+</div>
+<div class="credit">Planet textures: Solar System Scope · CC BY 4.0</div>
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+
+const canvas=document.querySelector('#space');
+const renderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.outputColorSpace=THREE.SRGBColorSpace;
+renderer.toneMapping=THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure=1.18;
+
+const scene=new THREE.Scene();
+const camera=new THREE.PerspectiveCamera(38,innerWidth/innerHeight,.1,200);
+camera.position.set(0,17,35);
+camera.lookAt(0,0,0);
+
+const loader=new THREE.TextureLoader();
+loader.crossOrigin='anonymous';
+const base='https://www.solarsystemscope.com/textures/download/';
+const textureFiles={
+sun:'2k_sun.jpg',
+mercury:'2k_mercury.jpg',
+venus:'2k_venus_surface.jpg',
+earth:'2k_earth_daymap.jpg',
+mars:'2k_mars.jpg',
+jupiter:'2k_jupiter.jpg',
+saturn:'2k_saturn.jpg',
+uranus:'2k_uranus.jpg',
+neptune:'2k_neptune.jpg'
+};
+
+const textures={};
+for(const [name,file] of Object.entries(textureFiles)){
+textures[name]=loader.load(base+file,()=>{},undefined,()=>{console.warn('Texture unavailable:',file)});
+textures[name].colorSpace=THREE.SRGBColorSpace;
+}
+
+scene.add(new THREE.AmbientLight(0x8297bc,.48));
+const sunLight=new THREE.PointLight(0xffd7a0,950,120,1.35);
+scene.add(sunLight);
+const fill=new THREE.DirectionalLight(0x789bdb,.28);
+fill.position.set(-15,8,10);
+scene.add(fill);
+
+const starGeo=new THREE.BufferGeometry();
+const starPositions=[];
+for(let i=0;i<2600;i++){
+const r=70+Math.random()*80;
+const theta=Math.random()*Math.PI*2;
+const phi=Math.acos(2*Math.random()-1);
+starPositions.push(r*Math.sin(phi)*Math.cos(theta),r*Math.cos(phi),r*Math.sin(phi)*Math.sin(theta));
+}
+starGeo.setAttribute('position',new THREE.Float32BufferAttribute(starPositions,3));
+const stars=new THREE.Points(starGeo,new THREE.PointsMaterial({color:0xb8d4ff,size:.12,transparent:true,opacity:.78,sizeAttenuation:true}));
+scene.add(stars);
+
+const sunGeo=new THREE.SphereGeometry(1.2,96,96);
+const sunMat=new THREE.MeshBasicMaterial({map:textures.sun,color:0xffffff});
+const sun=new THREE.Mesh(sunGeo,sunMat);
+scene.add(sun);
+
+function makeGlow(){
+const c=document.createElement('canvas');
+c.width=c.height=256;
+const x=c.getContext('2d');
+const g=x.createRadialGradient(128,128,2,128,128,128);
+g.addColorStop(0,'rgba(255,220,150,.65)');
+g.addColorStop(.2,'rgba(255,160,75,.24)');
+g.addColorStop(1,'rgba(255,130,45,0)');
+x.fillStyle=g;
+x.fillRect(0,0,256,256);
+return new THREE.CanvasTexture(c);
+}
+
+const glow=new THREE.Sprite(new THREE.SpriteMaterial({map:makeGlow(),color:0xffb65f,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false,opacity:.65}));
+glow.scale.set(8,8,1);
+scene.add(glow);
+
+const planetSpecs=[
+{name:'Mercury',key:'mercury',radius:.23,orbit:2.6,speed:.22,phase:.4},
+{name:'Venus',key:'venus',radius:.38,orbit:4.05,speed:.15,phase:2.2},
+{name:'Earth',key:'earth',radius:.42,orbit:5.75,speed:.115,phase:4.1},
+{name:'Mars',key:'mars',radius:.31,orbit:7.55,speed:.09,phase:5.2},
+{name:'Jupiter',key:'jupiter',radius:1.02,orbit:10.25,speed:.047,phase:2.9},
+{name:'Saturn',key:'saturn',radius:.86,orbit:13.25,speed:.034,phase:5.7,ring:true},
+{name:'Uranus',key:'uranus',radius:.62,orbit:16.2,speed:.025,phase:1.1,tilt:true},
+{name:'Neptune',key:'neptune',radius:.60,orbit:19.1,speed:.019,phase:3.6}
+];
+
+const planets=[];
+const orbitMat=new THREE.LineBasicMaterial({color:0x54739d,transparent:true,opacity:.20});
+
+for(const p of planetSpecs){
+const points=[];
+for(let i=0;i<=240;i++){
+const a=i/240*Math.PI*2;
+points.push(new THREE.Vector3(Math.cos(a)*p.orbit,0,Math.sin(a)*p.orbit));
+}
+const orbit=new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(points),orbitMat);
+scene.add(orbit);
+
+const group=new THREE.Group();
+scene.add(group);
+
+const mat=new THREE.MeshStandardMaterial({map:textures[p.key],roughness:p.key==='earth'?.85:.96,metalness:0});
+const mesh=new THREE.Mesh(new THREE.SphereGeometry(p.radius,80,80),mat);
+group.add(mesh);
+
+if(p.ring){
+const ringTex=loader.load(base+'2k_saturn_ring_alpha.png');
+const ring=new THREE.Mesh(
+new THREE.RingGeometry(p.radius*1.28,p.radius*2.05,128),
+new THREE.MeshStandardMaterial({map:ringTex,side:THREE.DoubleSide,transparent:true,opacity:.92,roughness:1,depthWrite:false})
+);
+ring.rotation.x=Math.PI/2.35;
+ring.rotation.y=.16;
+group.add(ring);
+}
+
+if(p.tilt)mesh.rotation.z=.42;
+
+if(p.key==='earth'){
+const atm=new THREE.Mesh(
+new THREE.SphereGeometry(p.radius*1.055,64,64),
+new THREE.MeshBasicMaterial({color:0x4d9eff,transparent:true,opacity:.12,side:THREE.BackSide})
+);
+group.add(atm);
+}
+
+planets.push({group,mesh,...p});
+}
+
+function resize(){
+const w=innerWidth,h=innerHeight;
+renderer.setSize(w,h);
+camera.aspect=w/h;
+camera.position.z=w/h<1?48:35;
+camera.position.y=w/h<1?21:17;
+camera.updateProjectionMatrix();
+camera.lookAt(0,0,0);
+}
+addEventListener('resize',resize);
+resize();
+
+const clock=new THREE.Clock();
+function animate(){
+requestAnimationFrame(animate);
+const t=clock.getElapsedTime();
+sun.rotation.y+=.0007;
+for(const p of planets){
+const a=p.phase+t*p.speed;
+p.group.position.set(Math.cos(a)*p.orbit,Math.sin(a*1.7)*.12,Math.sin(a)*p.orbit);
+p.mesh.rotation.y+=p.key==='earth'?.003:.0015;
+}
+stars.rotation.y=t*.0012;
+renderer.render(scene,camera);
+}
+animate();
+
+setTimeout(()=>document.querySelector('#loading').classList.add('done'),1500);
+</script>
+</body>
+</html>
+
