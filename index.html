@@ -1,515 +1,2775 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-lowpc="true">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Ares Explorer — 3D Mars Surface Viewer</title>
-
-  <!-- CesiumJS CDN -->
-  <script src="https://cesium.com/downloads/cesiumjs/releases/1.124/Build/Cesium/Cesium.js"></script>
-  <link href="https://cesium.com/downloads/cesiumjs/releases/1.124/Build/Cesium/Widgets/widgets.css" rel="stylesheet" />
-
-  <!-- Google Fonts -->
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet" />
-
+  <title>ARES III HAB OS // NASA-JPL BUILD 2035.11</title>
   <style>
+    /* =========================================================================
+       ARES III HAB OS — TERRITORY STUDIO / NASA-JPL TELEMETRY DESIGN SYSTEM
+       Zero external dependencies. Lightweight GPU-composited borders & grids.
+       ========================================================================= */
     :root {
-      --bg-glass: rgba(14, 17, 24, 0.82);
-      --border-glass: rgba(255, 255, 255, 0.14);
-      --accent: #e05a36;
-      --accent-glow: rgba(224, 90, 54, 0.35);
-      --text-main: #f3f4f6;
-      --text-muted: #9ca3af;
+      --bg-void: #060a0f;
+      --bg-panel: #0a1019;
+      --bg-panel-alt: #0d1521;
+      --bg-inset: #05080d;
+      --border-dim: #162436;
+      --border-bright: #24405c;
+      --cyan: #38e8ff;
+      --cyan-dim: rgba(56, 232, 255, 0.14);
+      --cyan-glow: rgba(56, 232, 255, 0.35);
+      --emerald: #38f28d;
+      --emerald-dim: rgba(56, 242, 141, 0.14);
+      --amber: #ffb84d;
+      --amber-dim: rgba(255, 184, 77, 0.15);
+      --red: #ff4d5e;
+      --red-dim: rgba(255, 77, 94, 0.16);
+      --text-main: #eaf6ff;
+      --text-sub: #8ba8c4;
+      --text-muted: #536f8a;
+      --grid-opacity: 1;
+      --scanline-opacity: 0.12;
+      --font-ui: "Segoe UI", -apple-system, BlinkMacSystemFont, Roboto, Helvetica, Arial, sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
     }
 
-    * {
+    html[data-hud-theme="amber"] {
+      --cyan: #ffb84d;
+      --cyan-dim: rgba(255, 184, 77, 0.15);
+      --cyan-glow: rgba(255, 184, 77, 0.35);
+    }
+
+    html[data-hud-theme="emerald"] {
+      --cyan: #38f28d;
+      --cyan-dim: rgba(56, 242, 141, 0.14);
+      --cyan-glow: rgba(56, 242, 141, 0.35);
+    }
+
+    html[data-hud-theme="crimson"] {
+      --cyan: #ff596a;
+      --cyan-dim: rgba(255, 89, 106, 0.16);
+      --cyan-glow: rgba(255, 89, 106, 0.36);
+    }
+
+    *, *::before, *::after {
       box-sizing: border-box;
+    }
+
+    html, body {
       margin: 0;
       padding: 0;
-    }
-
-    html, body, #cesiumContainer {
       width: 100%;
       height: 100%;
-      overflow: hidden;
-      background: #050608;
-      font-family: 'Inter', sans-serif;
+      background-color: var(--bg-void);
       color: var(--text-main);
+      font-family: var(--font-ui);
+      overflow-x: hidden;
+      -webkit-font-smoothing: antialiased;
     }
 
-    .cesium-viewer-bottom,
-    .cesium-viewer-toolbar {
-      display: none !important;
+    /* Subtle aerospace telemetry grid + optional scanlines */
+    body {
+      background-image:
+        repeating-linear-gradient(
+          to bottom,
+          rgba(255, 255, 255, calc(var(--scanline-opacity) * 0.25)) 0px,
+          rgba(255, 255, 255, calc(var(--scanline-opacity) * 0.25)) 1px,
+          transparent 1px,
+          transparent 4px
+        ),
+        linear-gradient(to right, rgba(56, 232, 255, calc(0.035 * var(--grid-opacity))) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(56, 232, 255, calc(0.035 * var(--grid-opacity))) 1px, transparent 1px);
+      background-size: 100% 4px, 28px 28px, 28px 28px;
+      display: flex;
+      flex-direction: column;
     }
 
-    /* Top Header */
-    .hud-header {
-      position: absolute;
-      top: 20px;
-      left: 20px;
-      z-index: 10;
-      background: var(--bg-glass);
-      backdrop-filter: blur(14px);
-      -webkit-backdrop-filter: blur(14px);
-      border: 1px solid var(--border-glass);
-      border-radius: 14px;
-      padding: 16px 20px;
-      max-width: 340px;
-      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
+    html[data-lowpc="true"] body {
+      background-image:
+        linear-gradient(to right, rgba(56, 232, 255, calc(0.03 * var(--grid-opacity))) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(56, 232, 255, calc(0.03 * var(--grid-opacity))) 1px, transparent 1px);
+      background-size: 28px 28px, 28px 28px;
     }
 
-    .hud-header h1 {
-      font-family: 'Space Grotesk', sans-serif;
-      font-size: 1.25rem;
-      letter-spacing: 0.04em;
-      text-transform: uppercase;
+    .mono {
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums lining-nums;
+    }
+
+    /* Custom slim scrollbars */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: var(--bg-inset);
+    }
+    ::-webkit-scrollbar-thumb {
+      background: var(--border-bright);
+      border-radius: 3px;
+    }
+
+    /* =========================================================================
+       1. NASA / JPL BIOS BOOT OVERLAY
+       ========================================================================= */
+    #biosBootScreen {
+      position: fixed;
+      inset: 0;
+      z-index: 2000;
+      background: #04070b;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      transition: opacity 0.35s ease;
+    }
+
+    #biosBootScreen.hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .bios-frame {
+      width: 100%;
+      max-width: 680px;
+      border: 1px solid var(--border-bright);
+      background: #070d15;
+      border-radius: 6px;
+      padding: 20px 22px;
+      box-shadow: 0 0 40px rgba(56, 232, 255, 0.08);
+    }
+
+    .bios-check-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 7px 10px;
+      border: 1px solid var(--border-dim);
+      background: var(--bg-inset);
+      border-radius: 4px;
+      font-size: 12px;
+      margin-bottom: 6px;
+    }
+
+    .emblem-pair {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+
+    @media (max-width: 540px) {
+      .emblem-pair {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .emblem-card {
       display: flex;
       align-items: center;
       gap: 10px;
+      padding: 9px 11px;
+      border-radius: 5px;
+      border: 1px solid var(--border-dim);
+      background: var(--bg-inset);
     }
 
-    .hud-header h1 span.dot {
-      width: 10px;
-      height: 10px;
-      border-radius: 50%;
-      background: var(--accent);
-      box-shadow: 0 0 12px var(--accent);
+    .auth-panel {
+      margin-top: 12px;
+      padding: 12px;
+      border: 1px solid var(--border-bright);
+      border-radius: 5px;
+      background: var(--bg-panel);
     }
 
-    .hud-header p {
-      margin-top: 6px;
-      font-size: 0.8rem;
-      color: var(--text-muted);
-      line-height: 1.4;
+    .auth-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
     }
 
-    /* Layer Switcher */
-    .layer-controls {
-      margin-top: 14px;
+    @media (max-width: 560px) {
+      .auth-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    /* =========================================================================
+       2. PERSISTENT TOP MISSION BAR
+       ========================================================================= */
+    #topMissionBar {
+      position: sticky;
+      top: 0;
+      z-index: 500;
+      background: rgba(6, 10, 15, 0.96);
+      border-bottom: 1px solid var(--border-bright);
+      padding: 6px 12px;
       display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .bar-cluster {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .hud-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 9px;
+      border-radius: 4px;
+      border: 1px solid var(--border-dim);
+      background: var(--bg-panel);
+      font-size: 11px;
+      line-height: 1.2;
+    }
+
+    .hud-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      padding: 5px 10px;
+      border-radius: 4px;
+      border: 1px solid var(--border-bright);
+      background: var(--bg-panel-alt);
+      color: var(--text-main);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.14s ease, border-color 0.14s ease;
+    }
+
+    .hud-btn:hover {
+      border-color: var(--cyan);
+      background: var(--cyan-dim);
+    }
+
+    .hud-btn:active {
+      transform: translateY(1px);
+    }
+
+    .hud-btn.primary {
+      background: var(--cyan);
+      color: #031018;
+      border-color: var(--cyan);
+    }
+
+    .hud-btn.primary:hover {
+      background: #6bf0ff;
+    }
+
+    .hud-btn.danger {
+      border-color: var(--red);
+      background: var(--red-dim);
+      color: #ffd6da;
+    }
+
+    .hud-btn.emerald {
+      border-color: var(--emerald);
+      background: var(--emerald-dim);
+      color: var(--emerald);
+    }
+
+    /* =========================================================================
+       3. WORKSPACE SHELL: LEFT NAVIGATION RAIL + MAIN MODULE VIEWPORT
+       ========================================================================= */
+    #appWorkspace {
+      flex: 1;
+      display: flex;
+      min-height: 0;
+      width: 100%;
+    }
+
+    #leftNavRail {
+      width: 186px;
+      flex-shrink: 0;
+      background: var(--bg-panel);
+      border-right: 1px solid var(--border-bright);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 10px 8px;
+      gap: 8px;
+    }
+
+    .nav-rail-list {
+      display: flex;
+      flex-direction: column;
       gap: 6px;
     }
 
-    .layer-btn {
-      flex: 1;
-      background: rgba(255, 255, 255, 0.06);
-      border: 1px solid var(--border-glass);
-      color: var(--text-muted);
-      padding: 7px 8px;
-      border-radius: 8px;
-      font-size: 0.72rem;
-      font-weight: 500;
-      cursor: pointer;
-      transition: all 0.2s ease;
-    }
-
-    .layer-btn:hover {
-      background: rgba(255, 255, 255, 0.12);
-      color: var(--text-main);
-    }
-
-    .layer-btn.active {
-      background: var(--accent);
-      border-color: var(--accent);
-      color: #fff;
-      box-shadow: 0 0 14px var(--accent-glow);
-    }
-
-    /* Sidebar Region Navigator */
-    .sidebar {
-      position: absolute;
-      top: 165px;
-      left: 20px;
-      bottom: 70px;
-      width: 340px;
-      z-index: 10;
-      background: var(--bg-glass);
-      backdrop-filter: blur(14px);
-      -webkit-backdrop-filter: blur(14px);
-      border: 1px solid var(--border-glass);
-      border-radius: 14px;
+    .nav-tab {
+      width: 100%;
       display: flex;
-      flex-direction: column;
-      overflow: hidden;
-      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
-    }
-
-    .sidebar-title {
-      padding: 14px 18px;
-      font-size: 0.75rem;
-      font-weight: 600;
-      text-transform: uppercase;
-      letter-spacing: 0.08em;
-      color: var(--text-muted);
-      border-bottom: 1px solid var(--border-glass);
-      display: flex;
-      justify-content: space-between;
       align-items: center;
-    }
-
-    .reset-btn {
+      gap: 10px;
+      padding: 9px 10px;
+      border-radius: 5px;
+      border: 1px solid transparent;
       background: transparent;
-      border: 1px solid var(--border-glass);
-      color: var(--text-main);
-      font-size: 0.7rem;
-      padding: 4px 8px;
-      border-radius: 6px;
+      color: var(--text-sub);
+      text-align: left;
       cursor: pointer;
+      transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
     }
 
-    .reset-btn:hover {
-      border-color: var(--accent);
-      color: var(--accent);
+    .nav-tab:hover {
+      background: var(--bg-panel-alt);
+      border-color: var(--border-dim);
+      color: var(--text-main);
     }
 
-    .region-list {
+    .nav-tab.active {
+      background: var(--cyan-dim);
+      border-color: var(--cyan);
+      color: var(--cyan);
+      box-shadow: inset 3px 0 0 var(--cyan);
+    }
+
+    .nav-tab svg {
+      width: 20px;
+      height: 20px;
+      flex-shrink: 0;
+    }
+
+    #mainViewport {
+      flex: 1;
+      min-width: 0;
+      padding: 12px;
       overflow-y: auto;
+    }
+
+    .module-view {
+      display: none;
+      max-width: 1520px;
+      margin: 0 auto;
+    }
+
+    .module-view.active {
+      display: block;
+    }
+
+    /* Responsive layout on smaller screens */
+    @media (max-width: 860px) {
+      #appWorkspace {
+        flex-direction: column;
+      }
+      #leftNavRail {
+        width: 100%;
+        border-right: none;
+        border-bottom: 1px solid var(--border-bright);
+        padding: 6px 8px;
+      }
+      .nav-rail-list {
+        flex-direction: row;
+        overflow-x: auto;
+      }
+      .nav-tab {
+        width: auto;
+        white-space: nowrap;
+        padding: 7px 10px;
+      }
+      #railFooterMeta {
+        display: none;
+      }
+    }
+
+    /* =========================================================================
+       4. MODULAR TELEMETRY PANELS & GRIDS
+       ========================================================================= */
+    .grid-12 {
+      display: grid;
+      grid-template-columns: repeat(12, minmax(0, 1fr));
+      gap: 12px;
+    }
+
+    .col-12 { grid-column: span 12; }
+    .col-8 { grid-column: span 8; }
+    .col-7 { grid-column: span 7; }
+    .col-6 { grid-column: span 6; }
+    .col-5 { grid-column: span 5; }
+    .col-4 { grid-column: span 4; }
+
+    @media (max-width: 1080px) {
+      .col-8, .col-7, .col-6, .col-5, .col-4 {
+        grid-column: span 12;
+      }
+    }
+
+    .hud-panel {
+      background: var(--bg-panel);
+      border: 1px solid var(--border-bright);
+      border-radius: 6px;
+      padding: 12px;
+      position: relative;
+    }
+
+    /* Corner bracket accents inspired by Territory Studio UI */
+    .hud-panel::before {
+      content: "";
+      position: absolute;
+      top: -1px;
+      left: -1px;
+      width: 10px;
+      height: 10px;
+      border-top: 2px solid var(--cyan);
+      border-left: 2px solid var(--cyan);
+      pointer-events: none;
+    }
+
+    .panel-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding-bottom: 8px;
+      margin-bottom: 10px;
+      border-bottom: 1px solid var(--border-dim);
+    }
+
+    .panel-kicker {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--cyan);
+    }
+
+    .panel-title {
+      font-family: var(--font-mono);
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      color: var(--text-main);
+      margin: 2px 0 0 0;
+    }
+
+    .metric-box {
+      background: var(--bg-inset);
+      border: 1px solid var(--border-dim);
+      border-radius: 5px;
+      padding: 9px 10px;
+    }
+
+    .metric-label {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      color: var(--text-sub);
+      letter-spacing: 0.06em;
+    }
+
+    .metric-val {
+      font-family: var(--font-mono);
+      font-size: 18px;
+      font-weight: 700;
+      margin-top: 3px;
+    }
+
+    .progress-track {
+      width: 100%;
+      height: 8px;
+      background: var(--bg-inset);
+    .hud-grid-overlay {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      background-image:
+        repeating-linear-gradient(
+          to bottom,
+          rgba(56, 232, 255, calc(var(--scanline-opacity) * 0.45)) 0px,
+          rgba(56, 232, 255, calc(var(--scanline-opacity) * 0.45)) 1px,
+          transparent 1px,
+          transparent 3px
+        ),
+        linear-gradient(to right, rgba(56, 232, 255, calc(0.08 * var(--grid-opacity))) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(56, 232, 255, calc(0.08 * var(--grid-opacity))) 1px, transparent 1px);
+      background-size: 100% 3px, 24px 24px, 24px 24px;
+    }
+
+    .featured-sol17-banner {
+      border: 1px solid var(--cyan);
+      background: linear-gradient(90deg, var(--cyan-dim), rgba(10, 16, 25, 0.92));
+      border-radius: 5px;
+      padding: 10px 12px;
+      margin-bottom: 12px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .comms-thread-layout {
+      display: grid;
+      grid-template-columns: 240px minmax(0, 1fr);
+      gap: 12px;
+    }
+
+    @media (max-width: 820px) {
+      .comms-thread-layout {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .channel-btn {
+      width: 100%;
+      text-align: left;
+      padding: 9px 10px;
+      border-radius: 4px;
+      border: 1px solid var(--border-dim);
+      background: var(--bg-inset);
+      color: var(--text-sub);
+      cursor: pointer;
+      margin-bottom: 6px;
+    }
+
+    .channel-btn.active {
+      border-color: var(--cyan);
+      background: var(--cyan-dim);
+      color: var(--text-main);
+    }
+
+    .msg-stream {
+      height: 290px;
+      overflow-y: auto;
+      background: var(--bg-inset);
+      border: 1px solid var(--border-dim);
+      border-radius: 5px;
       padding: 10px;
       display: flex;
       flex-direction: column;
       gap: 8px;
     }
 
-    .region-list::-webkit-scrollbar {
-      width: 5px;
-    }
-    .region-list::-webkit-scrollbar-thumb {
-      background: rgba(255, 255, 255, 0.18);
-      border-radius: 4px;
-    }
-
-    .region-card {
-      background: rgba(255, 255, 255, 0.04);
-      border: 1px solid transparent;
-      border-radius: 10px;
-      padding: 12px 14px;
-      cursor: pointer;
-      transition: all 0.2s ease;
+    .msg-bubble {
+      max-width: 84%;
+      padding: 8px 10px;
+      border-radius: 5px;
+      border: 1px solid var(--border-dim);
+      background: var(--bg-panel-alt);
+      font-size: 12px;
+      line-height: 1.45;
     }
 
-    .region-card:hover {
-      background: rgba(255, 255, 255, 0.09);
-      border-color: var(--border-glass);
-      transform: translateX(2px);
+    .msg-bubble.outgoing {
+      align-self: flex-end;
+      border-color: var(--cyan);
+      background: var(--cyan-dim);
     }
 
-    .region-card.active {
-      background: rgba(224, 90, 54, 0.14);
-      border-color: var(--accent);
-    }
-
-    .region-card-header {
-      display: flex;
-      justify-content: space-between;
+    /* Playback Modal */
+    #archiveModalBackdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 1200;
+      background: rgba(2, 5, 10, 0.84);
+      display: none;
       align-items: center;
+      justify-content: center;
+      padding: 14px;
     }
 
-    .region-name {
-      font-family: 'Space Grotesk', sans-serif;
-      font-weight: 600;
-      font-size: 0.95rem;
-    }
-
-    .region-type {
-      font-size: 0.68rem;
-      padding: 2px 7px;
-      border-radius: 99px;
-      background: rgba(255, 255, 255, 0.08);
-      color: var(--text-muted);
-    }
-
-    .region-coords {
-      font-size: 0.72rem;
-      color: var(--accent);
-      margin-top: 4px;
-      font-variant-numeric: tabular-nums;
-    }
-
-    /* Info Inspector Panel */
-    .inspector {
-      position: absolute;
-      top: 20px;
-      right: 20px;
-      width: 310px;
-      z-index: 10;
-      background: var(--bg-glass);
-      backdrop-filter: blur(14px);
-      -webkit-backdrop-filter: blur(14px);
-      border: 1px solid var(--border-glass);
-      border-radius: 14px;
-      padding: 18px;
-      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
-      transition: opacity 0.3s ease, transform 0.3s ease;
-    }
-
-    .inspector.hidden {
-      opacity: 0;
-      pointer-events: none;
-      transform: translateY(-10px);
-    }
-
-    .inspector-badge {
-      font-size: 0.68rem;
-      text-transform: uppercase;
-      letter-spacing: 0.08em;
-      color: var(--accent);
-      font-weight: 600;
-    }
-
-    .inspector h2 {
-      font-family: 'Space Grotesk', sans-serif;
-      font-size: 1.35rem;
-      margin: 4px 0 10px;
-    }
-
-    .inspector p {
-      font-size: 0.83rem;
-      line-height: 1.55;
-      color: #d1d5db;
-    }
-
-    .telemetry-grid {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 8px;
-      margin-top: 14px;
-      padding-top: 14px;
-      border-top: 1px solid var(--border-glass);
-    }
-
-    .telemetry-item span {
-      display: block;
-      font-size: 0.68rem;
-      color: var(--text-muted);
-      text-transform: uppercase;
-    }
-
-    .telemetry-item strong {
-      font-size: 0.85rem;
-      font-weight: 500;
-      font-variant-numeric: tabular-nums;
-    }
-
-    /* Bottom Telemetry Bar */
-    .status-bar {
-      position: absolute;
-      bottom: 20px;
-      left: 20px;
-      right: 20px;
-      height: 38px;
-      z-index: 10;
-      background: var(--bg-glass);
-      backdrop-filter: blur(14px);
-      border: 1px solid var(--border-glass);
-      border-radius: 10px;
-      padding: 0 16px;
+    #archiveModalBackdrop.visible {
       display: flex;
-      align-items: center;
-      justify-content: space-between;
-      font-size: 0.75rem;
-      color: var(--text-muted);
-      font-variant-numeric: tabular-nums;
     }
 
-    .status-bar strong {
+    .archive-modal {
+      width: 100%;
+      max-width: 760px;
+      max-height: 92vh;
+      overflow-y: auto;
+      background: var(--bg-panel);
+      border: 1px solid var(--cyan);
+      border-radius: 6px;
+      padding: 14px;
+      box-shadow: 0 18px 50px rgba(0, 0, 0, 0.75);
+    }
+
+    /* Non-blocking HUD Toast */
+    #hudToast {
+      position: fixed;
+      bottom: 14px;
+      right: 14px;
+      z-index: 1500;
+      background: var(--bg-panel-alt);
+      border: 1px solid var(--cyan);
       color: var(--text-main);
-      font-weight: 500;
-    }
-
-    @media (max-width: 768px) {
-      .sidebar {
-        top: auto;
-        bottom: 66px;
-        height: 190px;
-        width: calc(100% - 40px);
-      }
-      .inspector {
-        display: none;
-      }
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      padding: 8px 12px;
+      border-radius: 4px;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.65);
+      display: none;
+      align-items: center;
+      gap: 8px;
+      max-width: calc(100vw - 28px);
     }
   </style>
 </head>
 <body>
-  <div id="cesiumContainer"></div>
-
-  <!-- Header & Layer Controls -->
-  <div class="hud-header">
-    <h1><span class="dot"></span> Ares Explorer</h1>
-    <p>Interactive 3D Mars surface atlas. Zoom in on any region to reveal surface landmarks and high-resolution orbital imagery.</p>
-    <div class="layer-controls">
-      <button class="layer-btn active" data-layer="viking">Viking Color</button>
-      <button class="layer-btn" data-layer="themis">THEMIS IR</button>
-      <button class="layer-btn" data-layer="mola">MOLA Relief</button>
-    </div>
-  </div>
-
-  <!-- Regions List -->
-  <div class="sidebar">
-    <div class="sidebar-title">
-      <span>Planetary Regions</span>
-      <button class="reset-btn" id="resetViewBtn">Global View</button>
-    </div>
-    <div class="region-list" id="regionList"></div>
-  </div>
-
-  <!-- Selected Region Inspector -->
-  <div class="inspector hidden" id="inspector">
-    <div class="inspector-badge" id="inspType">Region</div>
-    <h2 id="inspTitle">Acidalia Planitia</h2>
-    <p id="inspDesc"></p>
-    <div class="telemetry-grid">
-      <div class="telemetry-item">
-        <span>Coordinates</span>
-        <strong id="inspCoords">49.8° N, -20.7° E</strong>
+  <!-- =======================================================================
+       1. NASA / JPL ARES III HAB BIOS BOOT & AUTHENTICATION SCREEN
+       ======================================================================= -->
+  <div id="biosBootScreen" role="dialog" aria-label="ARES III BIOS Boot & Authentication">
+    <div class="bios-frame">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;border-bottom:1px solid var(--border-bright);padding-bottom:12px;margin-bottom:12px;">
+        <div>
+          <div class="mono" style="font-size:11px;color:var(--cyan);letter-spacing:0.12em;">NASA // JET PROPULSION LABORATORY</div>
+          <div class="mono" style="font-size:16px;font-weight:700;letter-spacing:0.04em;">ARES III HAB MAINFRAME — BUILD 2035.11</div>
+          <div class="mono" style="font-size:11px;color:var(--text-sub);">ACIDALIA PLANITIA SURFACE HABITAT // TERMINAL AUTHENTICATION</div>
+        </div>
+        <button type="button" class="hud-btn primary" onclick="instantAuthenticateBoot()">INSTANT AUTH ⚡</button>
       </div>
-      <div class="telemetry-item">
-        <span>Mean Elevation</span>
-        <strong id="inspElev">-4,500 m</strong>
+
+      <!-- Dual NASA + JPL Custom Vector Emblems -->
+      <div class="emblem-pair">
+        <div class="emblem-card">
+          <svg width="46" height="46" viewBox="0 0 64 64" fill="none" aria-label="NASA Emblem">
+            <circle cx="32" cy="32" r="29" fill="#0b2d6b" stroke="#38e8ff" stroke-width="2" />
+            <path d="M9 36C21 21 43 21 55 34" stroke="#ff4d5e" stroke-width="2.6" stroke-linecap="round" />
+            <path d="M11 29C23 43 41 43 54 27" stroke="#38e8ff" stroke-width="2.2" stroke-linecap="round" />
+            <circle cx="20" cy="21" r="1.4" fill="#ffffff" />
+            <circle cx="46" cy="18" r="1.2" fill="#ffffff" />
+            <circle cx="49" cy="43" r="1.4" fill="#ffffff" />
+            <text x="32" y="36" text-anchor="middle" fill="#ffffff" font-family="monospace" font-weight="700" font-size="11.5" letter-spacing="1">NASA</text>
+          </svg>
+          <div>
+            <div class="mono" style="font-size:12px;font-weight:700;color:var(--cyan);">NASA SPACE OPS</div>
+            <div class="mono" style="font-size:10px;color:var(--text-sub);">ARES III SURFACE TELEMETRY</div>
+          </div>
+        </div>
+
+        <div class="emblem-card">
+          <svg width="46" height="46" viewBox="0 0 64 64" fill="none" aria-label="JPL Emblem">
+            <polygon points="32,4 57,18 57,46 32,60 7,46 7,18" fill="#091627" stroke="#ffb84d" stroke-width="2" />
+            <line x1="16" y1="22" x2="48" y2="22" stroke="#38e8ff" stroke-width="1.5" />
+            <line x1="16" y1="42" x2="48" y2="42" stroke="#38e8ff" stroke-width="1.5" />
+            <text x="32" y="36" text-anchor="middle" fill="#ffb84d" font-family="monospace" font-weight="700" font-size="13" letter-spacing="1.5">JPL</text>
+          </svg>
+          <div>
+            <div class="mono" style="font-size:12px;font-weight:700;color:var(--amber);">JET PROPULSION LAB</div>
+            <div class="mono" style="font-size:10px;color:var(--text-sub);">CALTECH // DEEP SPACE LINK</div>
+          </div>
+        </div>
+      </div>
+
+      <div id="biosDiagnosticsList">
+        <div class="bios-check-row mono" data-diag="0">
+          <span>[01] ECLSS LIFE SUPPORT (O2 / CO2 / H2O)</span>
+          <span class="diag-status" style="color:var(--text-muted);">PENDING...</span>
+        </div>
+        <div class="bios-check-row mono" data-diag="1">
+          <span>[02] RTG + SOLAR ARRAY POWER BUS (101.3 kPa)</span>
+          <span class="diag-status" style="color:var(--text-muted);">PENDING...</span>
+        </div>
+        <div class="bios-check-row mono" data-diag="2">
+          <span>[03] HAB CAM-01 &amp; PCM VOICE TELEMETRY</span>
+          <span class="diag-status" style="color:var(--text-muted);">PENDING...</span>
+        </div>
+        <div class="bios-check-row mono" data-diag="3">
+          <span>[04] PATHFINDER 16-SECTOR HEX UART BRIDGE</span>
+          <span class="diag-status" style="color:var(--text-muted);">PENDING...</span>
+        </div>
+      </div>
+
+      <div style="margin-top:10px;">
+        <div style="display:flex;justify-content:space-between;font-size:11px;margin-bottom:5px;" class="mono">
+          <span id="biosBootPrompt" style="color:var(--cyan);">INITIALIZING KERNEL TELEMETRY...</span>
+          <span id="biosBootPct">0%</span>
+        </div>
+        <div class="progress-track">
+          <div id="biosProgressFill" class="progress-fill" style="width:0%;background:var(--cyan);"></div>
+        </div>
+      </div>
+
+      <!-- Username ADMIN & Password MW2 Authentication Box -->
+      <form class="auth-panel" onsubmit="event.preventDefault(); submitBootCredentials();">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;flex-wrap:wrap;" class="mono">
+          <span style="font-size:11px;font-weight:700;color:var(--cyan);">MAINFRAME OPERATOR LOGIN // DEFAULT: ADMIN / MW2</span>
+          <div style="display:flex;gap:6px;">
+            <button type="button" class="hud-btn" style="padding:2px 7px;font-size:10px;" onclick="autoTypeCredentials()">AUTO-TYPE ADMIN/MW2</button>
+            <button type="button" class="hud-btn" style="padding:2px 7px;font-size:10px;" onclick="toggleAuthPasswordMask()">👁 SHOW/MASK</button>
+          </div>
+        </div>
+        <div class="auth-grid">
+          <div>
+            <label class="mono" style="display:block;font-size:10px;color:var(--text-sub);margin-bottom:3px;">OPERATOR USERNAME</label>
+            <input id="authUserInput" type="text" class="hud-input" placeholder="ADMIN" oninput="onAuthTyping()" autocomplete="username" />
+          </div>
+          <div>
+            <label class="mono" style="display:block;font-size:10px;color:var(--text-sub);margin-bottom:3px;">ACCESS CODE (PASSWORD)</label>
+            <input id="authPassInput" type="password" class="hud-input" placeholder="MW2" oninput="onAuthTyping()" autocomplete="current-password" />
+          </div>
+        </div>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:10px;flex-wrap:wrap;">
+          <span id="authFeedbackText" class="mono" style="font-size:11px;color:var(--text-sub);">
+            LIVE TYPING MONITOR ACTIVE — TYPE USERNAME &amp; PASSWORD OR CLICK AUTO-TYPE
+          </span>
+          <button type="submit" class="hud-btn emerald">AUTHENTICATE &amp; LAUNCH ↵</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- =======================================================================
+       2. PERSISTENT TOP MISSION BAR
+       ======================================================================= -->
+  <header id="topMissionBar" role="banner">
+    <!-- Left: Insignia + Mission Title + SOL Stepper -->
+    <div class="bar-cluster">
+      <div style="display:flex;align-items:center;gap:8px;">
+        <svg width="28" height="28" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+          <circle cx="32" cy="32" r="29" stroke="#38e8ff" stroke-width="2.5" />
+          <path d="M14 43L32 14L50 43H41L32 27L23 43H14Z" fill="#38e8ff" />
+          <path d="M10 35C22 27 42 27 54 35" stroke="#ff4d5e" stroke-width="2.6" stroke-linecap="round" />
+        </svg>
+        <div>
+          <div class="mono" style="font-size:12px;font-weight:700;letter-spacing:0.06em;color:var(--text-main);">ARES III HAB OS</div>
+          <div class="mono" style="font-size:9.5px;color:var(--cyan);">NASA/JPL BUILD 2035.11</div>
+        </div>
+      </div>
+
+      <!-- SOL Counter with +/- Stepper -->
+      <div class="hud-pill mono" style="padding:3px 6px;">
+        <button type="button" class="hud-btn" style="padding:2px 7px;" onclick="adjustSol(-1)" title="Previous Sol">−</button>
+        <span style="padding:0 6px;font-weight:700;color:var(--cyan);" id="topSolLabel">SOL 018</span>
+        <button type="button" class="hud-btn" style="padding:2px 7px;" onclick="adjustSol(1)" title="Next Sol">+</button>
+      </div>
+
+      <!-- Martian Coordinated Time (MTC) -->
+      <div class="hud-pill mono">
+        <span style="color:var(--text-sub);">MTC</span>
+        <strong id="topMtcClock" style="color:var(--emerald);">14:22:09</strong>
+      </div>
+    </div>
+
+    <!-- Center/Right: Real-time Environmental Pills + Low-PC FPS + Reboot -->
+    <div class="bar-cluster mono">
+      <div class="hud-pill" title="Oxygen Partial Ratio">
+        <span style="color:var(--text-sub);">O2</span>
+        <strong id="pillO2" style="color:var(--emerald);">20.9%</strong>
+      </div>
+      <div class="hud-pill" title="Carbon Dioxide Level">
+        <span style="color:var(--text-sub);">CO2</span>
+        <strong id="pillCO2" style="color:var(--cyan);">0.04%</strong>
+      </div>
+      <div class="hud-pill" title="Water Reclaimer Reserve">
+        <span style="color:var(--text-sub);">H2O</span>
+        <strong id="pillH2O" style="color:var(--emerald);">84%</strong>
+      </div>
+      <div class="hud-pill" title="Main Power Bus">
+        <span style="color:var(--text-sub);">PWR</span>
+        <strong id="pillPWR" style="color:var(--emerald);">94%</strong>
+      </div>
+      <div class="hud-pill" title="Hab Atmospheric Pressure">
+        <span style="color:var(--text-sub);">HAB PRES</span>
+        <strong id="pillPRES" style="color:var(--cyan);">101.3 kPa</strong>
+      </div>
+
+      <button type="button" id="lowPcToggleBtn" class="hud-btn emerald" onclick="toggleLowPcMode()" title="Toggle 30/60 FPS Adaptive Low-PC Mode">
+        <span id="fpsReadout">30 FPS • LOW-PC</span>
+      </button>
+
+      <button type="button" class="hud-btn" onclick="switchModule('settings')" title="Open Customizable Settings">
+        ⚙ SETTINGS
+      </button>
+
+      <button type="button" class="hud-btn danger" onclick="rebootSystem()" title="Reboot Hab Mainframe">
+        ↻ REBOOT
+      </button>
+    </div>
+  </header>
+
+  <!-- =======================================================================
+       3. MAIN WORKSPACE: LEFT NAVIGATION RAIL + 7 MODULE VIEWPORTS
+       ======================================================================= -->
+  <div id="appWorkspace">
+    <!-- Left Navigation Rail with Custom Precision Aerospace SVG Icons -->
+    <nav id="leftNavRail" aria-label="Primary Hab Modules">
+      <div class="nav-rail-list">
+        <button type="button" class="nav-tab active" data-module="hab" onclick="switchModule('hab')">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+            <path d="M3 11L12 4l9 7v8a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1v-8z" />
+            <circle cx="12" cy="13" r="2.5" />
+            <path d="M8 20v-3h8v3" />
+          </svg>
+          <div>
+            <div class="mono" style="font-size:11.5px;font-weight:700;">HAB TERMINAL</div>
+            <div class="mono" style="font-size:9.5px;opacity:0.7;">LOG REC &amp; HUD</div>
+          </div>
+        </button>
+
+        <button type="button" class="nav-tab" data-module="rover" onclick="switchModule('rover')">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+            <rect x="4" y="8" width="16" height="7" rx="1.5" />
+            <path d="M15 8V4h4" />
+            <circle cx="7" cy="18" r="2.2" />
+            <circle cx="12" cy="18" r="2.2" />
+            <circle cx="17" cy="18" r="2.2" />
+          </svg>
+          <div>
+            <div class="mono" style="font-size:11.5px;font-weight:700;">ROVER COMMS</div>
+            <div class="mono" style="font-size:9.5px;opacity:0.7;">SEV-2 TELEMETRY</div>
+          </div>
+        </button>
+
+        <button type="button" class="nav-tab" data-module="archive" onclick="switchModule('archive')">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+            <rect x="3" y="4" width="18" height="4" rx="1" />
+            <path d="M5 8v11a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8" />
+            <path d="M9.5 13h5" stroke-linecap="round" />
+          </svg>
+          <div>
+            <div class="mono" style="font-size:11.5px;font-weight:700;">LOG ARCHIVE</div>
+            <div class="mono" style="font-size:9.5px;opacity:0.7;" id="railArchiveCount">5 ENTRIES</div>
+          </div>
+        </button>
+
+        <button type="button" class="nav-tab" data-module="messaging" onclick="switchModule('messaging')">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+            <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+            <path d="M8 9h8M8 13h5" stroke-linecap="round" />
+          </svg>
+          <div>
+            <div class="mono" style="font-size:11.5px;font-weight:700;">MESSAGING</div>
+            <div class="mono" style="font-size:9.5px;opacity:0.7;" id="railMsgCount">CAPCOM / ROVER</div>
+          </div>
+        </button>
+
+        <button type="button" class="nav-tab" data-module="lifepower" onclick="switchModule('lifepower')">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+            <path d="M13 2L4 14h7l-1 8 9-12h-7l1-8z" stroke-linejoin="round" />
+          </svg>
+          <div>
+            <div class="mono" style="font-size:11.5px;font-weight:700;">LIFE &amp; POWER</div>
+            <div class="mono" style="font-size:9.5px;opacity:0.7;">ECLSS / SOLAR</div>
+          </div>
+        </button>
+
+        <button type="button" class="nav-tab" data-module="pathfinder" onclick="switchModule('pathfinder')">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+            <circle cx="12" cy="12" r="8" />
+            <circle cx="12" cy="12" r="2.5" />
+            <path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4" />
+          </svg>
+          <div>
+            <div class="mono" style="font-size:11.5px;font-weight:700;">PATHFINDER LINK</div>
+            <div class="mono" style="font-size:9.5px;opacity:0.7;">HEX / ASCII CAM</div>
+          </div>
+        </button>
+
+        <button type="button" class="nav-tab" data-module="settings" onclick="switchModule('settings')">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+            <circle cx="12" cy="12" r="3.2" />
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+          </svg>
+          <div>
+            <div class="mono" style="font-size:11.5px;font-weight:700;">SETTINGS</div>
+            <div class="mono" style="font-size:9.5px;opacity:0.7;">HUD &amp; ECLSS</div>
+          </div>
+        </button>
+      </div>
+
+      <div id="railFooterMeta" class="mono" style="border-top:1px solid var(--border-dim);padding-top:8px;font-size:10px;color:var(--text-muted);line-height:1.5;">
+        <div>OP: <span id="railCallsignVal">ADMIN (M. WATNEY)</span></div>
+        <div>LOC: 31.2°N 28.5°W</div>
+        <div style="color:var(--emerald);">● STORAGE SYNCED</div>
+      </div>
+    </nav>
+
+    <!-- Main Module Viewport -->
+    <main id="mainViewport">
+      <!-- ===================================================================
+           MODULE 1: HAB TERMINAL (SOL VIDEO & AUDIO LOG RECORDER + HUD)
+           =================================================================== -->
+      <section id="view-hab" class="module-view active">
+        <div class="grid-12">
+          <!-- Left 7 Cols: Live HUD Video/Audio Log Recorder -->
+          <div class="col-7 hud-panel">
+            <div class="panel-header">
+              <div>
+                <div class="panel-kicker">HAB-CAM-01 // VIDEO &amp; AUDIO DIARY</div>
+                <h2 class="panel-title">SOL LOG CAPTURE &amp; TELEMETRY BURN-IN</h2>
+              </div>
+              <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                <button type="button" id="requestMediaBtn" class="hud-btn" onclick="enableRealMedia()">
+                  📷 ENABLE CAM/MIC
+                </button>
+                <span id="captureSourceBadge" class="hud-pill mono" style="color:var(--amber);">
+                  SIMULATED HAB CAM
+                </span>
+              </div>
+            </div>
+
+            <!-- Live HUD Canvas Stage -->
+            <div class="viewport-stage">
+              <canvas id="habRecorderCanvas"></canvas>
+              <div class="hud-grid-overlay"></div>
+              <!-- Hidden live camera video feed drawn directly into canvas -->
+              <video id="hiddenCamVideo" autoplay muted playsinline style="display:none;"></video>
+            </div>
+
+            <!-- Real-time Audio Frequency Waveform -->
+            <div style="margin-top:8px;">
+              <div style="display:flex;justify-content:space-between;font-size:10px;color:var(--text-sub);margin-bottom:3px;" class="mono">
+                <span>AUDIO TELEMETRY // 48kHz PCM ANALYZER</span>
+                <span id="audioDbLabel">-32.0 dBFS</span>
+              </div>
+              <div class="waveform-box">
+                <canvas id="habWaveformCanvas"></canvas>
+              </div>
+            </div>
+
+            <!-- Recorder Controls & Metadata -->
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px;margin-top:10px;">
+              <div>
+                <label class="mono" style="display:block;font-size:10px;color:var(--text-sub);margin-bottom:4px;">LOG ENTRY TITLE</label>
+                <input id="recTitleInput" type="text" class="hud-input" placeholder="e.g., Hab Potato Crop &amp; Water Check" />
+              </div>
+              <div>
+                <label class="mono" style="display:block;font-size:10px;color:var(--text-sub);margin-bottom:4px;">CAPTURE MODE</label>
+                <select id="recModeSelect" class="hud-select">
+                  <option value="VIDEO+AUDIO">VIDEO + AUDIO + HUD</option>
+                  <option value="AUDIO-ONLY">AUDIO DIARY ONLY</option>
+                </select>
+              </div>
+            </div>
+
+            <div style="margin-top:8px;">
+              <label class="mono" style="display:block;font-size:10px;color:var(--text-sub);margin-bottom:4px;">TRANSCRIPT / FIELD NOTES</label>
+              <textarea id="recNotesInput" rows="2" class="hud-textarea" placeholder="Enter voice log transcript or engineering notes..."></textarea>
+            </div>
+
+            <!-- Action Buttons + Immediate Preview Strip -->
+            <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-top:10px;">
+              <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                <button type="button" id="startRecBtn" class="hud-btn primary" onclick="startHabRecording()">
+                  ● START RECORDING
+                </button>
+                <button type="button" id="stopRecBtn" class="hud-btn danger" onclick="stopHabRecording()" disabled style="opacity:0.45;">
+                  ■ STOP
+                </button>
+                <button type="button" id="previewRecBtn" class="hud-btn" onclick="togglePreviewLastRecording()" disabled style="opacity:0.45;">
+                  ▶ PREVIEW CLIP
+                </button>
+              </div>
+              <button type="button" id="saveRecBtn" class="hud-btn emerald" onclick="saveRecordingToArchive()" disabled style="opacity:0.45;">
+                💾 SAVE TO SOL ARCHIVE
+              </button>
+            </div>
+
+            <!-- Immediate Post-Record Preview Player -->
+            <div id="immediatePreviewBox" style="display:none;margin-top:10px;padding:8px;border:1px solid var(--cyan);border-radius:5px;background:var(--bg-inset);">
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;" class="mono">
+                <span style="font-size:11px;color:var(--cyan);" id="previewClipLabel">CAPTURED CLIP PREVIEW</span>
+                <button type="button" class="hud-btn" style="padding:2px 7px;" onclick="closeImmediatePreview()">✕</button>
+              </div>
+              <video id="immediatePreviewVideo" controls playsinline style="width:100%;max-height:220px;border-radius:4px;background:#000;"></video>
+            </div>
+          </div>
+
+          <!-- Right 5 Cols: Hab Telemetry HUD & Quick Command Console -->
+          <div class="col-5" style="display:flex;flex-direction:column;gap:12px;">
+            <div class="hud-panel">
+              <div class="panel-header">
+                <div>
+                  <div class="panel-kicker">HAB CORE TELEMETRY</div>
+                  <h2 class="panel-title">ENVIRONMENTAL &amp; HULL STATUS</h2>
+                </div>
+                <span class="mono" style="font-size:11px;color:var(--emerald);">NOMINAL</span>
+              </div>
+
+              <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:8px;">
+                <div class="metric-box">
+                  <div class="metric-label">EXT. SURFACE TEMP</div>
+                  <div class="metric-val" style="color:var(--cyan);" id="habExtTemp">-63.2 °C</div>
+                </div>
+                <div class="metric-box">
+                  <div class="metric-label">HAB CABIN TEMP</div>
+                  <div class="metric-val" style="color:var(--emerald);" id="habIntTemp">21.4 °C</div>
+                </div>
+                <div class="metric-box">
+                  <div class="metric-label">SOLAR INPUT</div>
+                  <div class="metric-val" style="color:var(--amber);" id="habSolarKw">18.6 kW</div>
+                </div>
+                <div class="metric-box">
+                  <div class="metric-label">RTG THERMAL</div>
+                  <div class="metric-val" style="color:var(--emerald);">1,420 W</div>
+                </div>
+              </div>
+
+              <div style="margin-top:10px;display:flex;flex-direction:column;gap:7px;" class="mono">
+                <div>
+                  <div style="display:flex;justify-content:space-between;font-size:11px;margin-bottom:3px;">
+                    <span>OXYGENATOR EFFICIENCY</span>
+                    <span id="habOxyPct" style="color:var(--emerald);">96%</span>
+                  </div>
+                  <div class="progress-track"><div id="habOxyBar" class="progress-fill" style="width:96%;"></div></div>
+                </div>
+                <div>
+                  <div style="display:flex;justify-content:space-between;font-size:11px;margin-bottom:3px;">
+                    <span>WATER RECLAIMER TANK</span>
+                    <span id="habWaterPct" style="color:var(--cyan);">84%</span>
+                  </div>
+                  <div class="progress-track"><div id="habWaterBar" class="progress-fill" style="width:84%;background:var(--cyan);"></div></div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Quick Hab Diagnostic Console -->
+            <div class="hud-panel" style="flex:1;display:flex;flex-direction:column;">
+              <div class="panel-header">
+                <div>
+                  <div class="panel-kicker">HAB-OS // DIAGNOSTIC SHELL</div>
+                  <h2 class="panel-title">QUICK TELEMETRY CONSOLE</h2>
+                </div>
+                <button type="button" class="hud-btn" style="padding:3px 7px;" onclick="clearHabConsole()">CLEAR</button>
+              </div>
+              <div id="habConsoleOut" class="mono" style="flex:1;min-height:130px;max-height:190px;overflow-y:auto;background:var(--bg-inset);border:1px solid var(--border-dim);border-radius:4px;padding:8px;font-size:11px;line-height:1.5;color:var(--text-sub);">
+                <div>[SYS] ARES III HAB MAINFRAME ONLINE.</div>
+                <div>[ECLSS] CABIN PRESSURE STEADY AT 101.3 kPa.</div>
+                <div>[TIP] TYPE "status", "crops", "sol", OR "help".</div>
+              </div>
+              <form onsubmit="event.preventDefault(); submitHabConsole();" style="display:flex;gap:6px;margin-top:8px;">
+                <input id="habConsoleIn" type="text" class="hud-input" placeholder="Enter Hab command..." />
+                <button type="submit" class="hud-btn primary">EXEC</button>
+              </form>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===================================================================
+           MODULE 2: ROVER COMMS (SEV-2 NAVIGATION & DUSTY MARS VIEWFINDER)
+           =================================================================== -->
+      <section id="view-rover" class="module-view">
+        <div class="grid-12">
+          <div class="col-7 hud-panel">
+            <div class="panel-header">
+              <div>
+                <div class="panel-kicker">SEV-2 // PRESSURIZED SURFACE ROVER</div>
+                <h2 class="panel-title">FORWARD MAST CAM &amp; HEADING HUD</h2>
+              </div>
+              <div style="display:flex;gap:6px;">
+                <button type="button" class="hud-btn" onclick="nudgeRoverHeading(-15)">◀ −15°</button>
+                <button type="button" class="hud-btn" onclick="nudgeRoverHeading(15)">+15° ▶</button>
+                <button type="button" class="hud-btn emerald" onclick="toggleRoverDrive()">
+                  <span id="roverDriveBtnText">ENGAGE DRIVE</span>
+                </button>
+              </div>
+            </div>
+            <div class="viewport-stage">
+              <canvas id="roverViewCanvas"></canvas>
+            </div>
+          </div>
+
+          <div class="col-5 hud-panel">
+            <div class="panel-header">
+              <div>
+                <div class="panel-kicker">ROVER 2 TELEMETRY</div>
+                <h2 class="panel-title">NAVIGATION, BATTERY &amp; RTG HEATER</h2>
+              </div>
+              <span class="mono" style="font-size:11px;color:var(--cyan);">UHF LINK OK</span>
+            </div>
+
+            <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:8px;">
+              <div class="metric-box">
+                <div class="metric-label">DIST FROM HAB</div>
+                <div class="metric-val" style="color:var(--cyan);" id="roverDistVal">4.8 km</div>
+              </div>
+              <div class="metric-box">
+                <div class="metric-label">COMPASS HEADING</div>
+                <div class="metric-val" style="color:var(--amber);" id="roverHeadingVal">042° NE</div>
+              </div>
+              <div class="metric-box">
+                <div class="metric-label">BATTERY BANK A+B</div>
+                <div class="metric-val" style="color:var(--emerald);" id="roverBattVal">88%</div>
+              </div>
+              <div class="metric-box">
+                <div class="metric-label">RTG CABIN HEATER</div>
+                <div class="metric-val" style="color:var(--emerald);">ACTIVE (19°C)</div>
+              </div>
+            </div>
+
+            <div style="margin-top:12px;padding:10px;background:var(--bg-inset);border:1px solid var(--border-dim);border-radius:5px;font-size:11.5px;line-height:1.55;" class="mono">
+              <div style="color:var(--cyan);font-weight:700;margin-bottom:4px;">WAYPOINT ROUTE // SCHIAPARELLI CORRIDOR</div>
+              <div>ORIGIN: ACIDALIA HAB (31.2°N, 28.5°W)</div>
+              <div>TARGET: PATHFINDER LANDER SITE (19.1°N, 33.2°W)</div>
+              <div>RANGE BUDGET: 64 km / SOL (2x 9kWh CELLS)</div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===================================================================
+           MODULE 3: LOG ARCHIVE (SEARCHABLE SOL VIDEO & AUDIO DATABASE)
+           =================================================================== -->
+      <section id="view-archive" class="module-view">
+        <div class="hud-panel">
+          <div class="panel-header">
+            <div>
+              <div class="panel-kicker">PERSISTENT MISSION DATABASE // LOCALSTORAGE</div>
+              <h2 class="panel-title">SOL VIDEO &amp; AUDIO DIARY ARCHIVE</h2>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <input id="archiveSearchInput" type="search" class="hud-input" style="width:220px;" placeholder="Search Sol, title, notes..." oninput="renderArchiveGrid()" />
+              <select id="archiveFilterSelect" class="hud-select" style="width:160px;" onchange="renderArchiveGrid()">
+                <option value="ALL">ALL LOG TYPES</option>
+                <option value="VIDEO+AUDIO">VIDEO + AUDIO</option>
+                <option value="AUDIO-ONLY">AUDIO ONLY</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Featured MISSION DAY SOL 17 Banner -->
+          <div class="featured-sol17-banner">
+            <div>
+              <div class="mono" style="font-size:10px;color:var(--cyan);letter-spacing:0.1em;">FEATURED TELEMETRY LOG // ACIDALIA HAB</div>
+              <div class="mono" style="font-size:14px;font-weight:700;color:var(--text-main);">MISSION DAY SOL 17 — BOTANY HAB &amp; ROVER CHECK</div>
+              <div class="mono" style="font-size:11px;color:var(--text-sub);">HAB PRES 101.3 kPa • O2 20.9% • POTATO BIOMASS &amp; ROVER 1 CELL CHECK</div>
+            </div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+              <button type="button" class="hud-btn primary" onclick="openArchivePlayback('log-sol-017')">▶ PLAY SOL 17 HUD</button>
+              <button type="button" class="hud-btn" onclick="exportLogJson('log-sol-017')">⬇ EXPORT SOL 17</button>
+            </div>
+          </div>
+
+          <div id="archiveCardsGrid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:10px;"></div>
+        </div>
+      </section>
+
+      <!-- ===================================================================
+           MODULE 3B: MESSAGING (HAB <-> HOUSTON / HERMES / ROVER COMMS)
+           =================================================================== -->
+      <section id="view-messaging" class="module-view">
+        <div class="hud-panel">
+          <div class="panel-header">
+            <div>
+              <div class="panel-kicker">DEEP SPACE &amp; SURFACE TELEMETRY RELAY</div>
+              <h2 class="panel-title">HAB COMMS MESSAGING TERMINAL</h2>
+            </div>
+            <span class="mono" style="font-size:11px;color:var(--emerald);" id="commsDelayBadge">LINK: 14m 20s LIGHT DELAY</span>
+          </div>
+
+          <div class="comms-thread-layout">
+            <div>
+              <div class="mono" style="font-size:10px;color:var(--text-muted);margin-bottom:6px;">ACTIVE COMMS CHANNELS</div>
+              <button type="button" class="channel-btn active" data-chan="capcom" onclick="selectCommsChannel('capcom')">
+                <div class="mono" style="font-size:12px;font-weight:700;">HOUSTON / JPL CAPCOM</div>
+                <div class="mono" style="font-size:10px;opacity:0.75;">DSN HIGH-GAIN // EARTH</div>
+              </button>
+              <button type="button" class="channel-btn" data-chan="hermes" onclick="selectCommsChannel('hermes')">
+                <div class="mono" style="font-size:12px;font-weight:700;">HERMES CREW</div>
+                <div class="mono" style="font-size:10px;opacity:0.75;">LEWIS / VOGEL / MARTINEZ</div>
+              </button>
+              <button type="button" class="channel-btn" data-chan="rover1" onclick="selectCommsChannel('rover1')">
+                <div class="mono" style="font-size:12px;font-weight:700;">ROVER-1 TELEMETRY</div>
+                <div class="mono" style="font-size:10px;opacity:0.75;">SURFACE UHF // SEV-1</div>
+              </button>
+            </div>
+
+            <div>
+              <div id="commsMessageStream" class="msg-stream"></div>
+
+              <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;">
+                <button type="button" class="hud-btn" style="font-size:10.5px;" onclick="quickSendPreset('SOL 17 HAB & BOTANY REPORT: O2 20.9%, H2O 84%, POTATOES SPROUTING.')">
+                  📡 QUICK: SOL 17 REPORT
+                </button>
+                <button type="button" class="hud-btn" style="font-size:10.5px;" onclick="quickSendPreset('PATHFINDER HEX PING: SECTOR 0x4F ACK — CAMERA ROTATOR NOMINAL.')">
+                  🧭 QUICK: PATHFINDER PING
+                </button>
+              </div>
+
+              <form onsubmit="event.preventDefault(); sendCommsMessage();" style="display:flex;gap:6px;margin-top:8px;">
+                <input id="commsInput" type="text" class="hud-input" placeholder="Transmit telemetry or crew message..." />
+                <button type="submit" class="hud-btn primary">SEND ↵</button>
+              </form>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===================================================================
+           MODULE 4: LIFE & POWER (INTERACTIVE ECLSS & SOLAR CONTROLS)
+           =================================================================== -->
+      <section id="view-lifepower" class="module-view">
+        <div class="grid-12">
+          <div class="col-6 hud-panel">
+            <div class="panel-header">
+              <div>
+                <div class="panel-kicker">ECLSS // ATMOSPHERE &amp; HYDROLOGY</div>
+                <h2 class="panel-title">OXYGENATOR, CO2 SCRUBBER &amp; WATER RECLAIMER</h2>
+              </div>
+              <span class="mono" style="font-size:11px;color:var(--emerald);">CLOSED-LOOP</span>
+            </div>
+
+            <div style="display:flex;flex-direction:column;gap:12px;" class="mono">
+              <div class="metric-box">
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+                  <span>O2 OXYGENATOR OUTPUT</span>
+                  <strong id="lpO2Readout" style="color:var(--emerald);">20.9% (NOMINAL)</strong>
+                </div>
+                <div style="display:flex;gap:6px;">
+                  <button type="button" class="hud-btn emerald" onclick="pulseSubsystem('o2')">+ CYCLE OXYGENATOR</button>
+                  <button type="button" class="hud-btn" onclick="stabilizeAllSystems()">AUTO-BALANCE</button>
+                </div>
+              </div>
+
+              <div class="metric-box">
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+                  <span>CO2 MOLECULAR SIEVE SCRUBBER</span>
+                  <strong id="lpCO2Readout" style="color:var(--cyan);">0.04%</strong>
+                </div>
+                <button type="button" class="hud-btn" onclick="pulseSubsystem('co2')">PURGE CO2 BED</button>
+              </div>
+
+              <div class="metric-box">
+                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+                  <span>WATER RECLAIMER &amp; HYDRAZINE BURN RESERVE</span>
+                  <strong id="lpH2OReadout" style="color:var(--emerald);">84% (504 L)</strong>
+                </div>
+                <button type="button" class="hud-btn" onclick="pulseSubsystem('h2o')">RUN CONDENSATE RECOVERY</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="col-6 hud-panel">
+            <div class="panel-header">
+              <div>
+                <div class="panel-kicker">ELECTRICAL &amp; PHOTOVOLTAIC FARM</div>
+                <h2 class="panel-title">SOLAR ARRAY DUST CLEARING &amp; BUS LOAD</h2>
+              </div>
+              <span class="mono" style="font-size:11px;color:var(--amber);" id="solarDustStatus">DUST: 14%</span>
+            </div>
+
+            <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-bottom:12px;">
+              <div class="metric-box">
+                <div class="metric-label">ARRAY EFFICIENCY</div>
+                <div class="metric-val" style="color:var(--emerald);" id="lpSolarEff">86%</div>
+              </div>
+              <div class="metric-box">
+                <div class="metric-label">MAIN BATTERY BUS</div>
+                <div class="metric-val" style="color:var(--cyan);" id="lpPwrVal">94%</div>
+              </div>
+            </div>
+
+            <div class="metric-box mono" style="margin-bottom:10px;">
+              <div style="display:flex;justify-content:space-between;font-size:11px;margin-bottom:5px;">
+                <span>PHOTOVOLTAIC SURFACE CLEANLINESS</span>
+                <span id="solarCleanPct" style="color:var(--emerald);">86%</span>
+              </div>
+              <div class="progress-track">
+                <div id="solarCleanBar" class="progress-fill" style="width:86%;"></div>
+              </div>
+            </div>
+
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <button type="button" class="hud-btn primary" onclick="clearSolarDust()">🧹 SWEEP SOLAR PANELS (EVA)</button>
+              <button type="button" class="hud-btn" onclick="simulateDustStorm()">🌪 SIMULATE DUST ACCUMULATION</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===================================================================
+           MODULE 5: PATHFINDER LINK (16-SECTOR HEX-TO-ASCII ROTATOR)
+           =================================================================== -->
+      <!-- ===================================================================
+           MODULE 6: SETTINGS (FULL HUD, LOW-PC, ECLSS & CALLSIGN CUSTOMIZER)
+           =================================================================== -->
+      <section id="view-settings" class="module-view">
+        <div class="grid-12">
+          <div class="col-6 hud-panel">
+            <div class="panel-header">
+              <div>
+                <div class="panel-kicker">HUD &amp; PERFORMANCE PREFERENCES</div>
+                <h2 class="panel-title">VISUAL THEME, SCANLINES &amp; LOW-PC ENGINE</h2>
+              </div>
+              <button type="button" class="hud-btn" onclick="resetSettingsDefaults()">RESET DEFAULTS</button>
+            </div>
+
+            <div style="display:flex;flex-direction:column;gap:12px;" class="mono">
+              <div>
+                <div style="font-size:11px;color:var(--text-sub);margin-bottom:5px;">HUD ACCENT THEME</div>
+                <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:6px;">
+                  <button type="button" class="hud-btn" onclick="setHudTheme('cyan')">CYAN AEROSPACE</button>
+                  <button type="button" class="hud-btn" onclick="setHudTheme('amber')">MARTIAN AMBER</button>
+                  <button type="button" class="hud-btn" onclick="setHudTheme('emerald')">BIO EMERALD</button>
+                  <button type="button" class="hud-btn" onclick="setHudTheme('crimson')">CRIMSON ALERT</button>
+                </div>
+              </div>
+
+              <div class="metric-box" style="display:flex;justify-content:space-between;align-items:center;">
+                <div>
+                  <div style="font-size:11.5px;font-weight:700;">LOW-PC PERFORMANCE MODE</div>
+                  <div style="font-size:10px;color:var(--text-sub);">30 FPS adaptive cap &amp; lightweight compositing</div>
+                </div>
+                <button type="button" class="hud-btn emerald" onclick="toggleLowPcMode()">
+                  <span id="setLowPcStatus">ON (30 FPS)</span>
+                </button>
+              </div>
+
+              <div class="metric-box" style="display:flex;justify-content:space-between;align-items:center;">
+                <div>
+                  <div style="font-size:11.5px;font-weight:700;">TELEMETRY BEEPS &amp; LOG SOUND</div>
+                  <div style="font-size:10px;color:var(--text-sub);">WebAudio UI confirmations &amp; alerts</div>
+                </div>
+                <button type="button" class="hud-btn" onclick="toggleSoundEffects()">
+                  <span id="setSoundStatus">ENABLED</span>
+                </button>
+              </div>
+
+              <div class="metric-box">
+                <div style="display:flex;justify-content:space-between;font-size:11px;margin-bottom:4px;">
+                  <span>SCANLINE OVERLAY OPACITY</span>
+                  <span id="setScanlinePct">12%</span>
+                </div>
+                <input id="setScanlineSlider" type="range" min="0" max="60" value="12" style="width:100%;" oninput="setScanlineOpacity(this.value)" />
+              </div>
+
+              <div class="metric-box">
+                <div style="display:flex;justify-content:space-between;font-size:11px;margin-bottom:4px;">
+                  <span>BACKGROUND GRID OPACITY</span>
+                  <span id="setGridPct">100%</span>
+                </div>
+                <input id="setGridSlider" type="range" min="0" max="150" value="100" style="width:100%;" oninput="setGridOpacity(this.value)" />
+              </div>
+            </div>
+          </div>
+
+          <div class="col-6 hud-panel">
+            <div class="panel-header">
+              <div>
+                <div class="panel-kicker">MISSION &amp; LIFE SUPPORT BASELINES</div>
+                <h2 class="panel-title">CALLSIGN, SOL &amp; ECLSS CALIBRATION</h2>
+              </div>
+              <span class="mono" style="font-size:11px;color:var(--emerald);">PERSISTED</span>
+            </div>
+
+            <div style="display:flex;flex-direction:column;gap:10px;" class="mono">
+              <div style="display:grid;grid-template-columns:1fr 110px;gap:8px;">
+                <div>
+                  <label style="display:block;font-size:10px;color:var(--text-sub);margin-bottom:3px;">OPERATOR CALLSIGN</label>
+                  <input id="setCallsignInput" type="text" class="hud-input" value="ADMIN" oninput="saveCustomCalibration()" />
+                </div>
+                <div>
+                  <label style="display:block;font-size:10px;color:var(--text-sub);margin-bottom:3px;">MISSION SOL</label>
+                  <input id="setSolInput" type="number" min="1" max="999" class="hud-input" value="18" oninput="saveCustomCalibration()" />
+                </div>
+              </div>
+
+              <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                <button type="button" class="hud-btn" onclick="applyEclssPreset('nominal')">PRESET: NOMINAL HAB</button>
+                <button type="button" class="hud-btn" onclick="applyEclssPreset('botany')">PRESET: BOTANY SURGE</button>
+                <button type="button" class="hud-btn" onclick="applyEclssPreset('storm')">PRESET: DUST STORM</button>
+              </div>
+
+              <div class="metric-box">
+                <div style="display:flex;justify-content:space-between;font-size:11px;">
+                  <span>O2 LEVEL (%)</span><strong id="setO2Val" style="color:var(--emerald);">20.9%</strong>
+                </div>
+                <input id="setO2Slider" type="range" min="18.0" max="23.5" step="0.1" value="20.9" style="width:100%;" oninput="saveCustomCalibration()" />
+              </div>
+
+              <div class="metric-box">
+                <div style="display:flex;justify-content:space-between;font-size:11px;">
+                  <span>WATER RECLAIMER (%)</span><strong id="setH2OVal" style="color:var(--cyan);">84%</strong>
+                </div>
+                <input id="setH2OSlider" type="range" min="10" max="100" step="1" value="84" style="width:100%;" oninput="saveCustomCalibration()" />
+              </div>
+
+              <div class="metric-box">
+                <div style="display:flex;justify-content:space-between;font-size:11px;">
+                  <span>HAB PRESSURE (kPa)</span><strong id="setPresVal" style="color:var(--amber);">101.3 kPa</strong>
+                </div>
+                <input id="setPresSlider" type="range" min="70.0" max="105.0" step="0.1" value="101.3" style="width:100%;" oninput="saveCustomCalibration()" />
+              </div>
+
+              <div class="metric-box">
+                <div style="display:flex;justify-content:space-between;font-size:11px;">
+                  <span>MAIN POWER BUS (%)</span><strong id="setPwrVal" style="color:var(--emerald);">94%</strong>
+                </div>
+                <input id="setPwrSlider" type="range" min="20" max="100" step="1" value="94" style="width:100%;" oninput="saveCustomCalibration()" />
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- =======================================================================
+       ARCHIVE PLAYBACK MODAL DECK
+       ======================================================================= -->
+  <div id="archiveModalBackdrop" onclick="if(event.target===this) closeArchiveModal()">
+    <div class="archive-modal" onclick="event.stopPropagation()">
+      <div class="panel-header">
+        <div>
+          <div class="panel-kicker" id="modalLogMeta">SOL 018 // HAB-CAM-01</div>
+          <h2 class="panel-title" id="modalLogTitle">LOG PLAYBACK</h2>
+        </div>
+        <button type="button" class="hud-btn" onclick="closeArchiveModal()">✕ CLOSE</button>
+      </div>
+
+      <div class="viewport-stage" style="margin-bottom:10px;">
+        <video id="modalVideoPlayer" controls playsinline style="display:none;"></video>
+        <canvas id="modalSimCanvas"></canvas>
+        <div class="hud-grid-overlay"></div>
+      </div>
+
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;" class="mono">
+        <div style="display:flex;gap:6px;">
+          <button type="button" id="modalPlayBtn" class="hud-btn primary" onclick="toggleModalSimPlayback()">▶ PLAY LOG</button>
+          <button type="button" class="hud-btn" onclick="stopModalSimPlayback()">■ STOP</button>
+        </div>
+        <span id="modalTimerLabel" style="font-size:11px;color:var(--cyan);">00:00 / 00:18</span>
+      </div>
+
+      <div class="metric-box">
+        <div class="metric-label" style="margin-bottom:4px;">RECORDED TRANSCRIPT &amp; ENGINEERING NOTES</div>
+        <div id="modalLogTranscript" style="font-size:12.5px;line-height:1.55;color:var(--text-main);white-space:pre-line;"></div>
       </div>
     </div>
   </div>
 
-  <!-- Live Telemetry Footer -->
-  <div class="status-bar">
-    <div>Target: <strong>MARS (IAU 2000 Ellipsoid)</strong></div>
-    <div id="liveCoords">LAT: -- | LON: --</div>
-    <div id="liveAlt">CAMERA ALT: -- km</div>
+  <!-- Non-blocking HUD Notification Toast -->
+  <div id="hudToast" role="status">
+    <span style="width:7px;height:7px;border-radius:50%;background:var(--cyan);"></span>
+    <span id="hudToastMsg">System Ready.</span>
   </div>
 
   <script>
-    // 1. Explicitly build Mars Ellipsoid, Projection, and Globe so Cesium doesn't clip or fall back to WGS84
-    const marsEllipsoid = Cesium.Ellipsoid.MARS;
-    Cesium.Ellipsoid.default = marsEllipsoid;
+    /* =========================================================================
+       ARES III HAB OS — CORE STATE, PERSISTENCE & TELEMETRY ENGINE
+       ========================================================================= */
+    const STORAGE_KEY = 'ares_iii_hab_os_v2035_11';
 
-    const marsProjection = new Cesium.GeographicProjection(marsEllipsoid);
-    const marsGlobe = new Cesium.Globe(marsEllipsoid);
-    marsGlobe.baseColor = Cesium.Color.fromCssColorString('#9e472a'); // Rust-red fallback surface while tiles load
-    marsGlobe.enableLighting = false;
-    marsGlobe.showGroundAtmosphere = false;
+    const CANONICAL_LOGS = [
+      {
+        id: 'log-sol-017',
+        sol: 17,
+        title: 'MISSION DAY SOL 17 — BOTANY HAB & ROVER CHECK',
+        mode: 'VIDEO+AUDIO',
+        timestamp: 'MISSION DAY SOL 17 // 13:45:10 MTC',
+        durationSec: 19,
+        transcript: 'MISSION DAY SOL 17: Inspected Hab interior pressure (101.3 kPa), O2 ratio (20.9%), and potato cultivation beds in Acidalia Planitia. Water recovery loop running steady; Rover-1 battery diagnostics nominal.'
+      },
+      {
+        id: 'log-sol-006',
+        sol: 6,
+        title: 'Sol 6 — Post-Storm Survival & Hab Assessment',
+        mode: 'VIDEO+AUDIO',
+        timestamp: 'SOL 006 // 09:14:22 MTC',
+        durationSec: 18,
+        transcript: 'I survived the storm, though the comms dish was torn clean off the Hab. Oxygenator and water reclaimer are intact. Ares III crew evacuated thinking I was dead. Time to work the problem and stay alive until Ares IV.'
+      },
+      {
+        id: 'log-sol-014',
+        sol: 14,
+        title: 'Sol 14 — Martian Soil & Potato Farm Prep',
+        mode: 'VIDEO+AUDIO',
+        timestamp: 'SOL 014 // 15:40:05 MTC',
+        durationSec: 16,
+        transcript: 'Converted the Hab floor into a 126-square-meter farm plot using Martian regolith mixed with biosolids and water. Planted twelve Thanksgiving potatoes. Botany on Mars officially begins today.'
+      },
+      {
+        id: 'log-sol-029',
+        sol: 29,
+        title: 'Sol 29 — Hydrazine Reduction Water Synthesis',
+        mode: 'AUDIO-ONLY',
+        timestamp: 'SOL 029 // 19:08:51 MTC',
+        durationSec: 15,
+        transcript: 'Extracting hydrogen from MDV hydrazine over an iridium catalyst and burning it inside the Hab to produce 600 liters of liquid water. Watching the O2 and H2 sensors like a hawk.'
+      },
+      {
+        id: 'log-sol-094',
+        sol: 94,
+        title: 'Sol 94 — Pathfinder Recovery & First JPL Link',
+        mode: 'VIDEO+AUDIO',
+        timestamp: 'SOL 094 // 11:32:44 MTC',
+        durationSec: 20,
+        transcript: 'Retrieved Pathfinder and Sojourner from Ares Vallis. Wired the lander battery into Rover 2 and mounted a 16-sector hex placard around the camera. JPL just rotated the camera to Y-E-S.'
+      }
+    ];
 
-    // 2. Initialize Viewer WITHOUT Cesium Ion defaults (prevents blank screen when no Ion token is set)
-    const viewer = new Cesium.Viewer('cesiumContainer', {
-      globe: marsGlobe,
-      mapProjection: marsProjection,
-      baseLayer: false,
-      terrainProvider: new Cesium.EllipsoidTerrainProvider({ ellipsoid: marsEllipsoid }),
-      skyBox: false,
-      skyAtmosphere: false,
-      geocoder: false,
-      homeButton: false,
-      sceneModePicker: false,
-      baseLayerPicker: false,
-      navigationHelpButton: false,
-      animation: false,
-      timeline: false,
-      fullscreenButton: false,
-      infoBox: false,
-      selectionIndicator: false
-    });
-
-    viewer.scene.backgroundColor = Cesium.Color.fromCssColorString('#040507');
-    viewer.scene.fog.enabled = false;
-    if (viewer.scene.moon) viewer.scene.moon.show = false;
-    if (viewer.scene.sun) viewer.scene.sun.show = false;
-
-    // 3. Configure NASA Mars Trek Layers using GeographicTilingScheme (matches NASA's equirectangular tile grid)
-    const marsTilingScheme = new Cesium.GeographicTilingScheme({
-      ellipsoid: marsEllipsoid,
-      numberOfLevelZeroTilesX: 2,
-      numberOfLevelZeroTilesY: 1
-    });
-
-    function createMarsLayer(layerName, maxLevel) {
-      return new Cesium.UrlTemplateImageryProvider({
-        url: `https://trek.nasa.gov/tiles/Mars/EQ/${layerName}/1.0.0/default/default028mm/{z}/{y}/{x}.jpg`, tilingScheme: marsTilingScheme, maximumLevel: maxLevel, credit: 'NASA / JPL / USGS Mars Trek' }); }  const marsLayers = { viking: createMarsLayer('Mars_Viking_MDIM21_ClrMosaic_global_232m', 8), themis: createMarsLayer('Mars_ODY_THEMIS_IR_Day_mosaic_global_100m_v12', 9), mola: createMarsLayer('Mars_MGS_MOLA_ClrShade_merge_global_463m', 7) };  // Load default Viking Color Mosaic viewer.imageryLayers.addImageryProvider(marsLayers.viking);  // 4. Martian Regions Database const marsRegions = [ { id: 'acidalia', name: 'Acidalia Planitia', type: 'Lowland Plain', lat: 49.8, lon: -20.7, zoomAlt: 950000, elevation: '-4,500 m', description: 'A vast, dark northern lowland plain situated between the Tharsis volcanic province and Arabia Terra. Famous as the setting of the Ares 3 landing site in "The Martian," featuring ancient outflow channels and pitted cones.' }, { id: 'olympus', name: 'Olympus Mons', type: 'Shield Volcano', lat: 18.65, lon: -133.8, zoomAlt: 750000, elevation: '+21,229 m', description: 'The largest volcano and highest planetary mountain in the Solar System, towering nearly 22 km above the Martian datum with a complex nested summit caldera.' }, { id: 'valles', name: 'Valles Marineris', type: 'Tectonic Canyon', lat: -13.9, lon: -59.2, zoomAlt: 1100000, elevation: '-7,000 m', description: 'A colossal canyon system stretching over 4,000 km along the Martian equator and reaching depths of up to 7 km—dwarfing Earth’s Grand Canyon.' }, { id: 'jezero', name: 'Jezero Crater', type: 'Ancient Lakebed', lat: 18.38, lon: 77.58, zoomAlt: 180000, elevation: '-2,570 m', description: 'Landing site of NASA’s Perseverance rover. Contains a remarkably preserved ancient river delta rich in clay and carbonate minerals.' }, { id: 'gale', name: 'Gale Crater (Mount Sharp)', type: 'Impact Crater', lat: -5.4, lon: 137.8, zoomAlt: 220000, elevation: '-4,500 m', description: 'A 154 km wide impact basin dominated by Aeolis Mons (Mount Sharp), a 5.5 km layered sedimentary mountain explored by the Curiosity rover.' }, { id: 'hellas', name: 'Hellas Planitia', type: 'Impact Basin', lat: -42.4, lon: 70.5, zoomAlt: 1600000, elevation: '-7,152 m', description: 'One of the largest visible impact craters in the Solar System, spanning roughly 2,300 km across the southern hemisphere.' }, { id: 'cydonia', name: 'Cydonia Mensae', type: 'Transition Zone', lat: 40.75, lon: -9.46, zoomAlt: 320000, elevation: '-3,800 m', description: 'Located at the southern border of Acidalia Planitia, this region is characterized by flat-topped mesas and eroded remnants along the Martian crustal dichotomy.' }, { id: 'elysium', name: 'Elysium Planitia', type: 'Volcanic Plain', lat: 3.0, lon: 154.7, zoomAlt: 900000, elevation: '-2,000 m', description: 'The second largest volcanic region on Mars and home to NASA’s InSight lander, showcasing young flood lavas and tectonic fissures (Cerberus Fossae).' } ];  // 5. Add Zoom-Sensitive Labels & Markers marsRegions.forEach((region) => { viewer.entities.add({ id: region.id, name: region.name, position: Cesium.Cartesian3.fromDegrees(region.lon, region.lat, 2000, marsEllipsoid), point: { pixelSize: 7, color: Cesium.Color.fromCssColorString('#e05a36'), outlineColor: Cesium.Color.WHITE, outlineWidth: 1.5, distanceDisplayCondition: new Cesium.DistanceDisplayCondition(0.0, 5500000.0) }, label: { text: region.name.toUpperCase(), font: '600 13px "Space Grotesk", sans-serif', fillColor: Cesium.Color.WHITE, outlineColor: Cesium.Color.BLACK, outlineWidth: 3, style: Cesium.LabelStyle.FILL_AND_OUTLINE, verticalOrigin: Cesium.VerticalOrigin.BOTTOM, pixelOffset: new Cesium.Cartesian2(0, -12), distanceDisplayCondition: new Cesium.DistanceDisplayCondition(0.0, 4200000.0), translucencyByDistance: new Cesium.NearFarScalar(500000.0, 1.0, 4200000.0, 0.0), scaleByDistance: new Cesium.NearFarScalar(150000.0, 1.25, 3500000.0, 0.75) } }); });  // 6. Populate Sidebar UI & Fly-To Navigation const regionListEl = document.getElementById('regionList'); const inspectorEl = document.getElementById('inspector');  function selectRegion(region) { document.querySelectorAll('.region-card').forEach((el) => { el.classList.toggle('active', el.dataset.id === region.id); });  document.getElementById('inspType').textContent = region.type; document.getElementById('inspTitle').textContent = region.name; document.getElementById('inspDesc').textContent = region.description; document.getElementById('inspCoords').textContent = `${Math.abs(region.lat).toFixed(2)}° ${region.lat >= 0 ? 'N' : 'S'},${region.lon.toFixed(2)}° E`;
-      document.getElementById('inspElev').textContent = region.elevation;
-      inspectorEl.classList.remove('hidden');
-
-      viewer.camera.flyTo({
-        destination: Cesium.Cartesian3.fromDegrees(
-          region.lon,
-          region.lat,
-          region.zoomAlt,
-          marsEllipsoid
-        ),
-        orientation: {
-          heading: Cesium.Math.toRadians(0),
-          pitch: Cesium.Math.toRadians(-75),
-          roll: 0.0
-        },
-        duration: 2.2
-      });
+    const DEFAULT_STATE = {
+      sol: 18,
+      mtcSeconds: 14 * 3600 + 22 * 60 + 9,
+      lowPcMode: true,
+      hudTheme: 'cyan',
+      soundEnabled: true,
+      scanlineOpacity: 12,
+      gridOpacity: 100,
+      callsign: 'ADMIN',
+      activeModule: 'hab',
+      activeChannel: 'capcom',
+      o2: 20.9,
+      co2: 0.04,
+      h2o: 84,
+      pwr: 94,
+      pres: 101.3,
+      solarCleanliness: 86,
+      roverDistKm: 4.8,
+      roverHeadingDeg: 42,
+      roverBatt: 88,
+      logs: structuredClone(CANONICAL_LOGS),
+      messages: {
+        capcom: [
+          { sender: 'HOUSTON CAPCOM', time: 'SOL 17 // 12:10 MTC', text: 'Mark, JPL telemetry confirms Hab hull seal holding at 101.3 kPa. Send Sol 17 botany & power status when ready.', outgoing: false },
+          { sender: 'ADMIN (WATNEY)', time: 'SOL 17 // 13:46 MTC', text: 'Copy Houston. MISSION DAY SOL 17 check complete—O2 at 20.9%, potatoes irrigated, Rover-1 cells healthy.', outgoing: true }
+        ],
+        hermes: [
+          { sender: 'CMD. LEWIS (HERMES)', time: 'SOL 17 // 10:02 MTC', text: 'Hab OS telemetry ping received aboard Hermes. Hang in there, Commander Watney.', outgoing: false }
+        ],
+        rover1: [
+          { sender: 'ROVER-1 TELEMETRY', time: 'SOL 17 // 14:05 MTC', text: 'SEV-1 parked in Hab airlock bay. Battery bank at 88%, RTG thermal loop nominal.', outgoing: false }
+        ]
+      }
+    };
+    function playBeep(freq = 740, duration = 0.07) {
+      if (!state.soundEnabled) return;
+      try {
+        const Ctx = window.AudioContext || window.webkitAudioContext;
+        if (!Ctx) return;
+        const ctx = new Ctx();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq, ctx.currentTime);
+        gain.gain.setValueAtTime(0.03, ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + duration);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start();
+        osc.stop(ctx.currentTime + duration + 0.01);
+      } catch {}
     }
 
-    marsRegions.forEach((region) => {
-      const card = document.createElement('div');
-      card.className = 'region-card';
-      card.dataset.id = region.id;
-      card.innerHTML = `
-        <div class="region-card-header">
-          <span class="region-name">${region.name}</span>
-          <span class="region-type">${region.type}</span>
+    function onAuthTyping() {
+      const u = document.getElementById('authUserInput').value;
+      const p = document.getElementById('authPassInput').value;
+      const fb = document.getElementById('authFeedbackText');
+      if (u === 'ADMIN' && p === 'MW2') {
+        fb.textContent = 'CREDENTIALS MATCHED (ADMIN / MW2) — PRESS ENTER OR AUTHENTICATE';
+        fb.style.color = 'var(--emerald)';
+      } else {
+        fb.textContent = `TYPING USER: "${u || ''}" (${u.length} chars) | CODE LEN: ${p.length}`;
+        fb.style.color = 'var(--cyan)';
+      }
+    }
+
+    function autoTypeCredentials() {
+      const uIn = document.getElementById('authUserInput');
+      const pIn = document.getElementById('authPassInput');
+      uIn.value = '';
+      pIn.value = '';
+      const targetU = 'ADMIN';
+      const targetP = 'MW2';
+      let i = 0;
+      const timer = setInterval(() => {
+        if (i < targetU.length) {
+          uIn.value += targetU[i];
+          playBeep(620, 0.04);
+        } else if (i - targetU.length < targetP.length) {
+          pIn.value += targetP[i - targetU.length];
+          playBeep(820, 0.04);
+        } else {
+          clearInterval(timer);
+          onAuthTyping();
+          return;
+        }
+        onAuthTyping();
+        i += 1;
+      }, 95);
+    }
+
+    function toggleAuthPasswordMask() {
+      const pIn = document.getElementById('authPassInput');
+      pIn.type = pIn.type === 'password' ? 'text' : 'password';
+    }
+
+    function submitBootCredentials() {
+      const u = (document.getElementById('authUserInput').value || 'ADMIN').trim().toUpperCase();
+      const p = (document.getElementById('authPassInput').value || 'MW2').trim().toUpperCase();
+      const fb = document.getElementById('authFeedbackText');
+      if (u === 'ADMIN' && p === 'MW2') {
+        state.callsign = 'ADMIN';
+        saveState();
+        syncSettingsControls();
+        playBeep(960, 0.12);
+        finishBootSequence();
+      } else {
+        fb.textContent = 'INVALID CREDENTIALS — USE USERNAME ADMIN AND PASSWORD MW2 (OR INSTANT AUTH)';
+        fb.style.color = 'var(--red)';
+        playBeep(260, 0.14);
+      }
+    }
+
+    function instantAuthenticateBoot() {
+      document.getElementById('authUserInput').value = 'ADMIN';
+      document.getElementById('authPassInput').value = 'MW2';
+      onAuthTyping();
+      state.callsign = 'ADMIN';
+      saveState();
+      syncSettingsControls();
+      playBeep(920, 0.1);
+      finishBootSequence();
+    }
+
+    function runBootSequence() {
+      const screen = document.getElementById('biosBootScreen');
+      const fill = document.getElementById('biosProgressFill');
+      const pctEl = document.getElementById('biosBootPct');
+      const promptEl = document.getElementById('biosBootPrompt');
+      const rows = document.querySelectorAll('.bios-check-row');
+
+      screen.classList.remove('hidden');
+      fill.style.width = '0%';
+      pctEl.textContent = '0%';
+      rows.forEach((r) => {
+        const st = r.querySelector('.diag-status');
+        st.textContent = 'CHECKING...';
+        st.style.color = 'var(--amber)';
+      });
+
+      let step = 0;
+      if (bootInterval) clearInterval(bootInterval);
+      bootInterval = setInterval(() => {
+        if (step < rows.length) {
+          const st = rows[step].querySelector('.diag-status');
+          st.textContent = 'OK [VERIFIED]';
+          st.style.color = 'var(--emerald)';
+          const pct = (step + 1) * 25;
+          fill.style.width = `${pct}%`;
+          pctEl.textContent = `${pct}%`;
+          promptEl.textContent = `VERIFIED SUBSYSTEM 0${step + 1}/04...`;
+          step += 1;
+        } else {
+          clearInterval(bootInterval);
+          bootInterval = null;
+          finishBootSequence();
+        }
+      }, 320);
+    }
+
+    function finishBootSequence() {
+      if (bootInterval) {
+        clearInterval(bootInterval);
+        bootInterval = null;
+      }
+      document.getElementById('biosProgressFill').style.width = '100%';
+      document.getElementById('biosBootPct').textContent = '100%';
+      document.getElementById('biosBootScreen').classList.add('hidden');
+      resizeAllCanvases();
+    }
+
+    function rebootSystem() {
+      if (isRecording) stopHabRecording();
+      runBootSequence();
+    }
+
+    /* =========================================================================
+       2. TOP BAR & NAVIGATION RAIL
+       ========================================================================= */
+    function formatSol(n) {
+      return `SOL ${String(Math.max(1, Number(n) || 1)).padStart(3, '0')}`;
+    }
+
+    function formatMtc(sec) {
+      const s = Math.floor(sec) % 88775;
+      const hh = Math.floor(s / 3600);
+      const mm = Math.floor((s % 3600) / 60);
+      const ss = s % 60;
+      return `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}:${String(ss).padStart(2, '0')}`;
+    }
+
+    function adjustSol(delta) {
+      state.sol = Math.max(1, state.sol + delta);
+      saveState();
+      updateTelemetryReadouts();
+      showToast(`MISSION DAY SET TO ${formatSol(state.sol)}`);
+    }
+
+    function toggleLowPcMode() {
+      state.lowPcMode = !state.lowPcMode;
+      document.documentElement.setAttribute('data-lowpc', String(state.lowPcMode));
+      saveState();
+      updateTelemetryReadouts();
+      showToast(state.lowPcMode ? 'LOW-PC MODE: 30 FPS ADAPTIVE RENDER' : 'HIGH-RATE MODE: 60 FPS RENDER');
+    }
+
+    function switchModule(modId) {
+      state.activeModule = modId;
+      saveState();
+      document.querySelectorAll('.nav-tab').forEach((btn) => {
+        btn.classList.toggle('active', btn.getAttribute('data-module') === modId);
+      });
+      document.querySelectorAll('.module-view').forEach((sec) => {
+        sec.classList.toggle('active', sec.id === `view-${modId}`);
+      });
+      resizeAllCanvases();
+      if (modId === 'archive') renderArchiveGrid();
+    }
+
+    function updateTelemetryReadouts() {
+      document.documentElement.setAttribute('data-hud-theme', state.hudTheme || 'cyan');
+      document.documentElement.style.setProperty('--scanline-opacity', String((state.scanlineOpacity ?? 12) / 100));
+      document.documentElement.style.setProperty('--grid-opacity', String((state.gridOpacity ?? 100) / 100));
+      document.getElementById('railCallsignVal').textContent = `${state.callsign || 'ADMIN'} (M. WATNEY)`;
+
+      document.getElementById('topSolLabel').textContent = formatSol(state.sol);
+      document.getElementById('topMtcClock').textContent = formatMtc(state.mtcSeconds);
+
+      document.getElementById('pillO2').textContent = `${state.o2.toFixed(1)}%`;
+      document.getElementById('pillCO2').textContent = `${state.co2.toFixed(2)}%`;
+      document.getElementById('pillH2O').textContent = `${Math.round(state.h2o)}%`;
+      document.getElementById('pillPWR').textContent = `${Math.round(state.pwr)}%`;
+      document.getElementById('pillPRES').textContent = `${state.pres.toFixed(1)} kPa`;
+
+      const fpsBtn = document.getElementById('lowPcToggleBtn');
+      const fpsLabel = document.getElementById('fpsReadout');
+      if (state.lowPcMode) {
+        fpsBtn.className = 'hud-btn emerald';
+        fpsLabel.textContent = '30 FPS • LOW-PC';
+      } else {
+        fpsBtn.className = 'hud-btn';
+        fpsLabel.textContent = '60 FPS • FULL';
+      }
+      const setLp = document.getElementById('setLowPcStatus');
+      if (setLp) setLp.textContent = state.lowPcMode ? 'ON (30 FPS)' : 'OFF (60 FPS)';
+      const setSnd = document.getElementById('setSoundStatus');
+      if (setSnd) setSnd.textContent = state.soundEnabled ? 'ENABLED' : 'MUTED';
+
+      document.getElementById('railArchiveCount').textContent = `${state.logs.length} ENTRIES`;
+      const modalSimCanvas = document.getElementById('modalSimCanvas');
+
+      if (log.sessionBlobUrl) {
+        vid.style.display = 'block';
+        simCanvas.style.display = 'none';
+        vid.src = log.sessionBlobUrl;
+        vid.play().catch(() => {});
+      } else {
+        vid.pause();
+        vid.style.display = 'none';
+        simCanvas.style.display = 'block';
+        resizeCanvasToContainer(simCanvas);
+        drawModalSimCanvas(performance.now());
+        toggleModalSimPlayback();
+      }
+
+      document.getElementById('archiveModalBackdrop').classList.add('visible');
+    }
+
+    function exportLogJson(logId) {
+      const log = state.logs.find((x) => x.id === logId);
+      if (!log) return;
+      const payload = JSON.stringify(log, null, 2);
+      try {
+        const blob = new Blob([payload], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `${log.id}.json`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      } catch {}
+      showToast(`EXPORTED ${formatSol(log.sol)} TELEMETRY LOG`);
+    }
+
+    /* =========================================================================
+       3. HAB TERMINAL: CAMERA/MIC + CANVAS HUD BURN-IN + WAVEFORM + RECORDER
+       ========================================================================= */
+    async function enableRealMedia() {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        showToast('MEDIA API UNAVAILABLE — USING SIMULATED HAB CAM');
+        return;
+      }
+      try {
+        stopMediaStream();
+        mediaStream = await navigator.mediaDevices.getUserMedia({
+          video: { width: { ideal: 640 }, height: { ideal: 360 }, facingMode: 'user' },
+          audio: true
+        });
+        const vid = document.getElementById('hiddenCamVideo');
+        vid.srcObject = mediaStream;
+        await vid.play().catch(() => {});
+
+        const Ctx = window.AudioContext || window.webkitAudioContext;
+        if (Ctx && mediaStream.getAudioTracks().length > 0) {
+          audioCtx = new Ctx();
+          analyserNode = audioCtx.createAnalyser();
+          analyserNode.fftSize = 64;
+          const src = audioCtx.createMediaStreamSource(mediaStream);
+          src.connect(analyserNode);
+        }
+
+        const badge = document.getElementById('captureSourceBadge');
+        badge.textContent = 'LIVE HAB-CAM-01';
+        badge.style.color = 'var(--emerald)';
+        showToast('HAB-CAM-01 & MIC LINKED');
+      } catch {
+        showToast('CAM/MIC DENIED — SIMULATED HAB CAM ACTIVE');
+      }
+    }
+
+    function stopMediaStream() {
+      if (mediaStream) {
+        mediaStream.getTracks().forEach((t) => t.stop());
+        mediaStream = null;
+      }
+      if (audioCtx) {
+        audioCtx.close().catch(() => {});
+        audioCtx = null;
+        analyserNode = null;
+      }
+    }
+
+    function createProceduralAudioStream() {
+      try {
+        const Ctx = window.AudioContext || window.webkitAudioContext;
+        if (!Ctx) return null;
+        if (!audioCtx) audioCtx = new Ctx();
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        const dest = audioCtx.createMediaStreamDestination();
+        analyserNode = audioCtx.createAnalyser();
+        analyserNode.fftSize = 64;
+
+        // Subtle low telemetry hum so recorded clips carry real audio track
+        synthOscNode = audioCtx.createOscillator();
+        synthGainNode = audioCtx.createGain();
+        synthOscNode.type = 'sine';
+        synthOscNode.frequency.setValueAtTime(118, audioCtx.currentTime);
+        synthGainNode.gain.setValueAtTime(0.015, audioCtx.currentTime);
+
+        synthOscNode.connect(synthGainNode);
+        synthGainNode.connect(analyserNode);
+        synthGainNode.connect(dest);
+        synthOscNode.start();
+        return dest.stream;
+      } catch {
+        return null;
+      }
+    }
+
+    function startHabRecording() {
+      if (isRecording) return;
+      isRecording = true;
+      recStartTimeMs = performance.now();
+      recordedChunks = [];
+      if (pendingBlobUrl) {
+        URL.revokeObjectURL(pendingBlobUrl);
+        pendingBlobUrl = null;
+      }
+
+      document.getElementById('startRecBtn').disabled = true;
+      document.getElementById('startRecBtn').style.opacity = '0.45';
+      document.getElementById('stopRecBtn').disabled = false;
+      document.getElementById('stopRecBtn').style.opacity = '1';
+
+      const canvas = document.getElementById('habRecorderCanvas');
+      const mode = document.getElementById('recModeSelect').value;
+
+      // Combine HUD canvas video stream + real or procedural audio track
+      let combinedStream = null;
+      try {
+        const tracks = [];
+        if (mode === 'VIDEO+AUDIO' && canvas.captureStream) {
+          const canvasStream = canvas.captureStream(state.lowPcMode ? 24 : 30);
+          canvasStream.getVideoTracks().forEach((t) => tracks.push(t));
+        }
+        if (mediaStream && mediaStream.getAudioTracks().length > 0) {
+          mediaStream.getAudioTracks().forEach((t) => tracks.push(t));
+        } else {
+          const simAudio = createProceduralAudioStream();
+          if (simAudio) simAudio.getAudioTracks().forEach((t) => tracks.push(t));
+        }
+
+        if (tracks.length > 0 && typeof MediaRecorder !== 'undefined') {
+          combinedStream = new MediaStream(tracks);
+          mediaRecorder = new MediaRecorder(combinedStream);
+          mediaRecorder.ondataavailable = (ev) => {
+            if (ev.data && ev.data.size > 0) recordedChunks.push(ev.data);
+          };
+          mediaRecorder.onstop = () => {
+            if (recordedChunks.length > 0) {
+              const mime = recordedChunks[0].type || (mode === 'AUDIO-ONLY' ? 'audio/webm' : 'video/webm');
+              const blob = new Blob(recordedChunks, { type: mime });
+              pendingBlobUrl = URL.createObjectURL(blob);
+              const prevVid = document.getElementById('immediatePreviewVideo');
+              prevVid.src = pendingBlobUrl;
+            }
+          };
+          mediaRecorder.start(250);
+        }
+      } catch {
+        mediaRecorder = null;
+      }
+
+      showToast(`RECORDING ${formatSol(state.sol)} LOG...`);
+    }
+
+    function stopHabRecording() {
+      if (!isRecording) return;
+      isRecording = false;
+      pendingDurationSec = Math.max(1, Math.round((performance.now() - recStartTimeMs) / 1000));
+
+      if (mediaRecorder && mediaRecorder.state !== 'inactive') {
+        try { mediaRecorder.stop(); } catch {}
+      }
+      if (synthOscNode) {
+        try { synthOscNode.stop(); } catch {}
+        synthOscNode = null;
+      }
+
+      document.getElementById('startRecBtn').disabled = false;
+      document.getElementById('startRecBtn').style.opacity = '1';
+      document.getElementById('stopRecBtn').disabled = true;
+      document.getElementById('stopRecBtn').style.opacity = '0.45';
+
+      ['previewRecBtn', 'saveRecBtn'].forEach((id) => {
+        const b = document.getElementById(id);
+        b.disabled = false;
+        b.style.opacity = '1';
+      });
+
+      const titleIn = document.getElementById('recTitleInput');
+      if (!titleIn.value.trim()) {
+        titleIn.value = `Sol ${state.sol} — Hab Telemetry & Field Report`;
+      }
+      const notesIn = document.getElementById('recNotesInput');
+      if (!notesIn.value.trim()) {
+        notesIn.value = `${formatSol(state.sol)} recorded at ${formatMtc(state.mtcSeconds)} MTC (${pendingDurationSec}s). O2 ${state.o2.toFixed(1)}%, H2O ${Math.round(state.h2o)}%, Power ${Math.round(state.pwr)}%.`;
+      }
+
+      showToast(`CAPTURED ${pendingDurationSec}s CLIP — READY TO PREVIEW OR SAVE`);
+    }
+
+    function togglePreviewLastRecording() {
+      const box = document.getElementById('immediatePreviewBox');
+      const vid = document.getElementById('immediatePreviewVideo');
+      if (box.style.display === 'block') {
+        closeImmediatePreview();
+        return;
+      }
+      box.style.display = 'block';
+      document.getElementById('previewClipLabel').textContent = `CAPTURED CLIP // ${formatSol(state.sol)} (${pendingDurationSec}s)`;
+      if (pendingBlobUrl) {
+        vid.src = pendingBlobUrl;
+        vid.play().catch(() => {});
+      }
+    }
+
+    function closeImmediatePreview() {
+      const box = document.getElementById('immediatePreviewBox');
+      const vid = document.getElementById('immediatePreviewVideo');
+      vid.pause();
+      box.style.display = 'none';
+    }
+
+    function saveRecordingToArchive() {
+      const title = document.getElementById('recTitleInput').value.trim() || `Sol ${state.sol} Mission Log`;
+      const mode = document.getElementById('recModeSelect').value;
+      const transcript = document.getElementById('recNotesInput').value.trim() || 'No transcript provided.';
+      const durationSec = Math.max(4, pendingDurationSec || 12);
+
+      const entry = {
+        id: `log-sol-${state.sol}-${Date.now().toString(36)}`,
+        sol: state.sol,
+        title,
+        mode,
+        timestamp: `${formatSol(state.sol)} // ${formatMtc(state.mtcSeconds)} MTC`,
+        durationSec,
+        transcript,
+        sessionBlobUrl: pendingBlobUrl || null
+      };
+
+      state.logs.unshift(entry);
+      saveState();
+      updateTelemetryReadouts();
+      renderArchiveGrid();
+
+      // Reset inputs
+      document.getElementById('recTitleInput').value = '';
+      document.getElementById('recNotesInput').value = '';
+      pendingDurationSec = 0;
+      ['previewRecBtn', 'saveRecBtn'].forEach((id) => {
+        const b = document.getElementById(id);
+        b.disabled = true;
+        b.style.opacity = '0.45';
+      });
+      closeImmediatePreview();
+      showToast(`SAVED TO LOG ARCHIVE (${formatSol(entry.sol)})`);
+    }
+
+    /* =========================================================================
+       4. HAB QUICK CONSOLE
+       ========================================================================= */
+    function appendHabConsole(line, color = 'var(--text-sub)') {
+      const out = document.getElementById('habConsoleOut');
+      const div = document.createElement('div');
+      div.style.color = color;
+      div.textContent = line;
+      out.appendChild(div);
+      out.scrollTop = out.scrollHeight;
+    }
+
+    function clearHabConsole() {
+      document.getElementById('habConsoleOut').innerHTML = '';
+    }
+
+    function submitHabConsole() {
+      const inp = document.getElementById('habConsoleIn');
+      const cmd = inp.value.trim();
+      inp.value = '';
+      if (!cmd) return;
+      appendHabConsole(`> ${cmd}`, 'var(--cyan)');
+      const low = cmd.toLowerCase();
+      if (low === 'help') {
+        appendHabConsole('COMMANDS: status, crops, sol, clear');
+      } else if (low === 'status') {
+        appendHabConsole(`O2: ${state.o2.toFixed(1)}% | CO2: ${state.co2.toFixed(2)}% | H2O: ${Math.round(state.h2o)}% | PWR: ${Math.round(state.pwr)}% | PRES: ${state.pres.toFixed(1)} kPa`, 'var(--emerald)');
+      } else if (low === 'crops') {
+        appendHabConsole('BOTANY BAY: 126 m² POTATO CULTIVATION — SOIL MOISTURE 78% — NOMINAL.', 'var(--emerald)');
+      } else if (low === 'sol') {
+        appendHabConsole(`CURRENT MISSION DAY: ${formatSol(state.sol)} // ${formatMtc(state.mtcSeconds)} MTC`);
+      } else if (low === 'clear') {
+        clearHabConsole();
+      } else {
+        appendHabConsole(`UNKNOWN DIRECTIVE: ${cmd.toUpperCase()}`, 'var(--amber)');
+      }
+    }
+
+    /* =========================================================================
+       5. ROVER COMMS, LIFE & POWER, PATHFINDER HEX/ASCII
+       ========================================================================= */
+    function nudgeRoverHeading(deg) {
+      state.roverHeadingDeg = (state.roverHeadingDeg + deg + 360) % 360;
+      saveState();
+      updateTelemetryReadouts();
+    }
+
+    function toggleRoverDrive() {
+      roverDriving = !roverDriving;
+      document.getElementById('roverDriveBtnText').textContent = roverDriving ? 'HALT DRIVE' : 'ENGAGE DRIVE';
+      showToast(roverDriving ? 'SEV-2 ROVER DRIVE ENGAGED' : 'SEV-2 ROVER PARKED');
+    }
+
+    function pulseSubsystem(type) {
+      if (type === 'o2') {
+        state.o2 = Math.min(21.4, Number((state.o2 + 0.1).toFixed(1)));
+        showToast('OXYGENATOR CYCLE COMPLETE');
+      } else if (type === 'co2') {
+        state.co2 = Math.max(0.03, Number((state.co2 - 0.01).toFixed(2)));
+        showToast('CO2 MOLECULAR SIEVE PURGED');
+      } else if (type === 'h2o') {
+        state.h2o = Math.min(100, state.h2o + 4);
+        showToast('WATER RECLAIMER CONDENSATE RECOVERED');
+      }
+      saveState();
+      updateTelemetryReadouts();
+    }
+
+    function stabilizeAllSystems() {
+      state.o2 = 20.9;
+      state.co2 = 0.04;
+      state.h2o = Math.max(state.h2o, 86);
+      state.pres = 101.3;
+      saveState();
+      updateTelemetryReadouts();
+      showToast('ECLSS PARAMETERS AUTO-BALANCED');
+    }
+
+    function clearSolarDust() {
+      state.solarCleanliness = 99;
+      state.pwr = Math.min(100, state.pwr + 5);
+      saveState();
+      updateTelemetryReadouts();
+      showToast('EVA SOLAR ARRAY SWEEP COMPLETE — 99% CLEAN');
+    }
+
+    function simulateDustStorm() {
+      state.solarCleanliness = Math.max(42, state.solarCleanliness - 18);
+      state.pwr = Math.max(55, state.pwr - 8);
+      saveState();
+      updateTelemetryReadouts();
+      showToast('MARTIAN DUST ACCUMULATION DETECTED ON SOLAR PANELS');
+    }
+
+    const HEX_CHARS = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9', 'A', 'B', 'C', 'D', 'E', 'F'];
+
+    function buildPathfinderHexGrid() {
+      const grid = document.getElementById('pathfinderHexGrid');
+      grid.innerHTML = HEX_CHARS.map((h, idx) => `
+        <div class="hex-cell ${idx === 0 ? 'active' : ''}" data-sector="${idx}">
+          <div style="font-weight:700;">SECTOR ${h}</div>
+          <div style="font-size:10px;opacity:0.75;">${(idx * 22.5).toFixed(1)}°</div>
         </div>
-        <div class="region-coords">${Math.abs(region.lat).toFixed(1)}° ${region.lat >= 0 ? 'N' : 'S'} ·${region.lon.toFixed(1)}° E</div>
-      `;
-      card.addEventListener('click', () => selectRegion(region));
-      regionListEl.appendChild(card);
-    });
+      `).join('');
+    }
 
-    // Click directly on a 3D globe label/point to inspect it
-    const handler = new Cesium.ScreenSpaceEventHandler(viewer.scene.canvas);
-    handler.setInputAction((movement) => {
-      const picked = viewer.scene.pick(movement.position);
-      if (Cesium.defined(picked) && picked.id) {
-        const found = marsRegions.find((r) => r.id === picked.id.id);
-        if (found) selectRegion(found);
-      }
-    }, Cesium.ScreenSpaceEventType.LEFT_CLICK);
-
-    // Layer Switcher Logic
-    document.querySelectorAll('.layer-btn').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        document.querySelectorAll('.layer-btn').forEach((b) => b.classList.remove('active'));
-        btn.classList.add('active');
-
-        const selectedKey = btn.dataset.layer;
-        viewer.imageryLayers.removeAll();
-        viewer.imageryLayers.addImageryProvider(marsLayers[selectedKey]);
-      });
-    });
-
-    // Global Reset View
-    function flyGlobal() {
-      inspectorEl.classList.add('hidden');
-      document.querySelectorAll('.region-card').forEach((el) => el.classList.remove('active'));
-      viewer.camera.flyTo({
-        destination: Cesium.Cartesian3.fromDegrees(-20.0, 32.0, 9200000, marsEllipsoid),
-        duration: 2.0
+    function highlightPathfinderSector(sectorIdx) {
+      pfCurrentSector = sectorIdx % 16;
+      const angle = (pfCurrentSector * 22.5).toFixed(1);
+      document.getElementById('pfAngleBadge').textContent = `AZIMUTH: ${String(angle).padStart(5, '0')}° (${HEX_CHARS[pfCurrentSector]})`;
+      document.querySelectorAll('#pathfinderHexGrid .hex-cell').forEach((cell) => {
+        cell.classList.toggle('active', Number(cell.getAttribute('data-sector')) === pfCurrentSector);
       });
     }
 
-    document.getElementById('resetViewBtn').addEventListener('click', flyGlobal);
-
-    // Live Camera Telemetry Readout
-    const liveCoordsEl = document.getElementById('liveCoords');
-    const liveAltEl = document.getElementById('liveAlt');
-
-    viewer.scene.postRender.addEventListener(() => {
-      const cartographic = marsEllipsoid.cartesianToCartographic(viewer.camera.position);
-      if (cartographic) {
-        const lat = Cesium.Math.toDegrees(cartographic.latitude).toFixed(2);
-        const lon = Cesium.Math.toDegrees(cartographic.longitude).toFixed(2);
-        const altKm = (cartographic.height / 1000).toFixed(0);
-        liveCoordsEl.innerHTML = `LAT: <strong>${lat}°</strong> \vert{} LON: <strong>${lon}°</strong>`;
-        liveAltEl.innerHTML = `CAMERA ALT: <strong>${Number(altKm).toLocaleString()} km</strong>`;
+    function transmitPathfinderMessage() {
+      const raw = (document.getElementById('pfMessageInput').value || 'OK').toUpperCase();
+      const nibbles = [];
+      for (let i = 0; i < raw.length; i++) {
+        const hexByte = raw.charCodeAt(i).toString(16).toUpperCase().padStart(2, '0');
+        nibbles.push({ hex: hexByte[0], char: raw[i], step: 'HI' });
+        nibbles.push({ hex: hexByte[1], char: raw[i], step: 'LO' });
       }
-    });
 
-    // Initial Camera Position (Overlooking Acidalia Planitia & Northern Hemisphere)
-    viewer.camera.setView({
-      destination: Cesium.Cartesian3.fromDegrees(-20.0, 32.0, 9200000, marsEllipsoid)
+      if (pfTransmitTimer) clearInterval(pfTransmitTimer);
+      let ptr = 0;
+      let decoded = '';
+      document.getElementById('pfDecodedOut').textContent = 'ROTATING IMP CAMERA...';
+
+      pfTransmitTimer = setInterval(() => {
+        if (ptr >= nibbles.length) {
+          clearInterval(pfTransmitTimer);
+          pfTransmitTimer = null;
+          document.getElementById('pfDecodedOut').textContent = `${decoded} [TX COMPLETE]`;
+          return;
+        }
+        const item = nibbles[ptr];
+        const sec = parseInt(item.hex, 16);
+        highlightPathfinderSector(sec);
+        if (item.step === 'LO') decoded += item.char;
+        document.getElementById('pfDecodedOut').textContent = `${decoded} (0x${item.hex})`;
+        ptr += 1;
+      }, 240);
+    }
+
+    /* =========================================================================
+       6. LOG ARCHIVE RENDERING & PLAYBACK MODAL
+       ========================================================================= */
+    function renderArchiveGrid() {
+      const q = (document.getElementById('archiveSearchInput').value || '').trim().toLowerCase();
+      const filter = document.getElementById('archiveFilterSelect').value;
+      const container = document.getElementById('archiveCardsGrid');
+
+      const filtered = state.logs.filter((l) => {
+        if (filter !== 'ALL' && l.mode !== filter) return false;
+        if (!q) return true;
+        return (
+          formatSol(l.sol).toLowerCase().includes(q) ||
+          String(l.sol) === q ||
+          (l.title || '').toLowerCase().includes(q) ||
+          (l.transcript || '').toLowerCase().includes(q)
+        );
+      });
+
+      if (!filtered.length) {
+        container.innerHTML = `<div class="metric-box mono" style="grid-column:1/-1;text-align:center;padding:24px;color:var(--text-sub);">NO ARCHIVED LOGS MATCH QUERY.</div>`;
+        return;
+      }
+
+      container.innerHTML = filtered.map((l) => `
+        <article class="metric-box" style="display:flex;flex-direction:column;justify-content:space-between;gap:8px;">
+          <div>
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:5px;" class="mono">
+              <span style="padding:2px 6px;border-radius:3px;background:var(--cyan-dim);color:var(--cyan);font-size:10px;font-weight:700;">${formatSol(l.sol)}</span>
+              <span style="font-size:10px;color:var(--text-sub);">${esc(l.mode)} • ${l.durationSec}s</span>
+            </div>
+            <div style="font-size:13px;font-weight:700;margin-bottom:4px;">${esc(l.title)}</div>
+            <div style="font-size:11.5px;color:var(--text-sub);line-height:1.45;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;">
+              ${esc(l.transcript)}
+            </div>
+          </div>
+          <div style="display:flex;justify-content:space-between;align-items:center;padding-top:6px;border-top:1px solid var(--border-dim);" class="mono">
+            <span style="font-size:10px;color:var(--text-muted);">${esc(l.timestamp)}</span>
+            <button type="button" class="hud-btn primary" style="padding:3px 9px;" onclick="openArchivePlayback('${esc(l.id)}')">▶ PLAYBACK</button>
+          </div>
+        </article>
+      `).join('');
+    }
+
+    function openArchivePlayback(logId) {
+      const log = state.logs.find((x) => x.id === logId);
+      if (!log) return;
+      modalActiveLog = log;
+      modalSimSec = 0;
+
+      document.getElementById('modalLogMeta').textContent = `${log.timestamp} // ${log.mode}`;
+      document.getElementById('modalLogTitle').textContent = log.title;
+      document.getElementById('modalLogTranscript').textContent = log.transcript;
+
+      const vid = document.getElementById('modalVideoPlayer');
+      const simCanvas = document.getElementById('modalSimCanvas');
+
+      if (log.sessionBlobUrl) {
+        vid.style.display = 'block';
+        simCanvas.style.display = 'none';
+        vid.src = log.sessionBlobUrl;
+        vid.play().catch(() => {});
+      } else {
+        vid.pause();
+        vid.style.display = 'none';
+        simCanvas.style.display = 'block';
+        resizeCanvasToContainer(simCanvas);
+        toggleModalSimPlayback();
+      }
+
+      document.getElementById('archiveModalBackdrop').classList.add('visible');
+    }
+
+    function toggleModalSimPlayback() {
+      if (!modalActiveLog) return;
+      const vid = document.getElementById('modalVideoPlayer');
+      if (modalActiveLog.sessionBlobUrl) {
+        if (vid.paused) vid.play().catch(() => {}); else vid.pause();
+        return;
+      }
+
+      if (modalSimTimer) {
+        clearInterval(modalSimTimer);
+        modalSimTimer = null;
+        document.getElementById('modalPlayBtn').textContent = '▶ PLAY LOG';
+        return;
+      }
+
+      document.getElementById('modalPlayBtn').textContent = '❚❚ PAUSE';
+      modalSimTimer = setInterval(() => {
+        modalSimSec += 0.25;
+        if (modalSimSec >= modalActiveLog.durationSec) {
+          stopModalSimPlayback();
+          return;
+        }
+        document.getElementById('modalTimerLabel').textContent =
+          `${formatSec(modalSimSec)} / ${formatSec(modalActiveLog.durationSec)}`;
+      }, 250);
+    }
+
+    function stopModalSimPlayback() {
+      if (modalSimTimer) {
+        clearInterval(modalSimTimer);
+        modalSimTimer = null;
+      }
+      modalSimSec = 0;
+      document.getElementById('modalPlayBtn').textContent = '▶ PLAY LOG';
+      if (modalActiveLog) {
+        document.getElementById('modalTimerLabel').textContent =
+          `00:00 / ${formatSec(modalActiveLog.durationSec)}`;
+      }
+    }
+
+    function closeArchiveModal() {
+      stopModalSimPlayback();
+      const vid = document.getElementById('modalVideoPlayer');
+      vid.pause();
+      document.getElementById('archiveModalBackdrop').classList.remove('visible');
+    }
+
+    function formatSec(s) {
+      const n = Math.floor(s);
+      return `${String(Math.floor(n / 60)).padStart(2, '0')}:${String(n % 60).padStart(2, '0')}`;
+    }
+
+    /* =========================================================================
+       7. ADAPTIVE 30/60 FPS CANVAS HUD RENDERERS (LOW-PC OPTIMIZED)
+       ========================================================================= */
+    function resizeCanvasToContainer(canvas) {
+      if (!canvas) return;
+      const rect = canvas.getBoundingClientRect();
+      if (rect.width <= 0 || rect.height <= 0) return;
+      // In Low-PC mode cap DPR at 1 for crisp, super-fast rendering
+      const dpr = state.lowPcMode ? 1 : Math.min(window.devicePixelRatio || 1, 1.5);
+      const w = Math.floor(rect.width * dpr);
+      const h = Math.floor(rect.height * dpr);
+      if (canvas.width !== w || canvas.height !== h) {
+        canvas.width = w;
+        canvas.height = h;
+      }
+    }
+
+    function resizeAllCanvases() {
+      resizeCanvasToContainer(document.getElementById('habRecorderCanvas'));
+      resizeCanvasToContainer(document.getElementById('habWaveformCanvas'));
+      resizeCanvasToContainer(document.getElementById('roverViewCanvas'));
+      resizeCanvasToContainer(document.getElementById('pathfinderDialCanvas'));
+      resizeCanvasToContainer(document.getElementById('modalSimCanvas'));
+    }
+
+    function drawHabHudCanvas(nowMs) {
+      const canvas = document.getElementById('habRecorderCanvas');
+      if (!canvas || state.activeModule !== 'hab') return;
+      resizeCanvasToContainer(canvas);
+      const ctx = canvas.getContext('2d');
+      const w = canvas.width;
+      const h = canvas.height;
+      if (!w || !h) return;
+
+      const vid = document.getElementById('hiddenCamVideo');
+      if (mediaStream && vid.readyState >= 2) {
+        ctx.drawImage(vid, 0, 0, w, h);
+        ctx.fillStyle = 'rgba(4, 14, 24, 0.28)';
+        ctx.fillRect(0, 0, w, h);
+      } else {
+        // Simulated Martian Hab Interior / Airlock Telemetry Feed
+        ctx.fillStyle = '#040911';
+        ctx.fillRect(0, 0, w, h);
+
+        // Subtle horizon & Hab geodesic ribs
+        ctx.strokeStyle = 'rgba(56, 232, 255, 0.14)';
+        ctx.lineWidth = 1;
+        for (let x = 0; x < w; x += 36) {
+          ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke();
+        }
+        for (let y = 0; y < h; y += 36) {
+          ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke();
+        }
+
+        // Animated telemetry radar sweep
+        const sweepY = ((nowMs * 0.05) % h);
+        ctx.fillStyle = 'rgba(56, 232, 255, 0.08)';
+        ctx.fillRect(0, sweepY, w, 3);
+      }
+
+      // Center Crosshair Reticle
+      const cx = w * 0.5;
+      const cy = h * 0.5;
+      ctx.strokeStyle = 'rgba(56, 232, 255, 0.55)';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.moveTo(cx - 22, cy); ctx.lineTo(cx - 7, cy);
+      ctx.moveTo(cx + 7, cy); ctx.lineTo(cx + 22, cy);
+      ctx.moveTo(cx, cy - 22); ctx.lineTo(cx, cy - 7);
+      ctx.moveTo(cx, cy + 7); ctx.lineTo(cx, cy + 22);
+      ctx.stroke();
+
+      // Top-Left REC Indicator
+      ctx.font = 'bold 12px monospace';
+      if (isRecording) {
+        const elapsed = ((nowMs - recStartTimeMs) / 1000).toFixed(1);
+        if (Math.floor(nowMs / 450) % 2 === 0) {
+          ctx.fillStyle = '#ff4d5e';
+          ctx.beginPath(); ctx.arc(20, 22, 5, 0, Math.PI * 2); ctx.fill();
+        }
+        ctx.fillStyle = '#ff4d5e';
+        ctx.fillText(`REC // ${elapsed}s`, 32, 26);
+      } else {
+        ctx.fillStyle = '#38f28d';
+        ctx.fillText('● STANDBY // HAB-CAM-01', 14, 26);
+      }
+
+      // Top-Right SOL & MTC Burn-In
+      ctx.fillStyle = '#38e8ff';
+      ctx.textAlign = 'right';
+      ctx.fillText(`${formatSol(state.sol)} // ${formatMtc(state.mtcSeconds)} MTC`, w - 14, 26);
+
+      // Bottom-Left Frame & Atmospheric Telemetry Burn-In
+      ctx.textAlign = 'left';
+      ctx.fillStyle = 'rgba(234, 246, 255, 0.85)';
+      ctx.fillText(`FRM ${String(frameCount).padStart(6, '0')} | PRES ${state.pres.toFixed(1)} kPa | O2 ${state.o2.toFixed(1)}%`, 14, h - 14);
+      ctx.textAlign = 'right';
+      ctx.fillStyle = '#ffb84d';
+      ctx.fillText('ACIDALIA PLANITIA', w - 14, h - 14);
+      ctx.textAlign = 'left';
+    }
+
+    function drawWaveformCanvas(nowMs) {
+      const canvas = document.getElementById('habWaveformCanvas');
+      if (!canvas || state.activeModule !== 'hab') return;
+      resizeCanvasToContainer(canvas);
+      const ctx = canvas.getContext('2d');
+      const w = canvas.width;
+      const h = canvas.height;
+      if (!w || !h) return;
+
+      ctx.fillStyle = '#05080d';
+      ctx.fillRect(0, 0, w, h);
+
+      let freqBins = null;
+      if (analyserNode) {
+        freqBins = new Uint8Array(analyserNode.frequencyBinCount);
+        analyserNode.getByteFrequencyData(freqBins);
+      }
+
+      const bars = 36;
+      const barW = Math.max(2, (w / bars) - 3);
+      let peak = 0;
+
+      for (let i = 0; i < bars; i++) {
+        let amp = 0.08;
+        if (freqBins && freqBins.length > 0) {
+          amp = Math.max(0.06, freqBins[i % freqBins.length] / 255);
+        } else if (isRecording) {
+          amp = 0.25 + 0.55 * Math.abs(Math.sin(nowMs * 0.008 + i * 0.45));
+        } else {
+          amp = 0.08 + 0.07 * Math.abs(Math.sin(nowMs * 0.003 + i * 0.35));
+        }
+        if (amp > peak) peak = amp;
+
+        const bh = Math.max(3, amp * (h - 10));
+        const x = i * (w / bars) + 1.5;
+        const y = (h - bh) * 0.5;
+        ctx.fillStyle = isRecording ? '#ff4d5e' : '#38e8ff';
+        ctx.fillRect(x, y, barW, bh);
+      }
+
+      const db = (-42 + peak * 40).toFixed(1);
+      document.getElementById('audioDbLabel').textContent = `${db} dBFS`;
+    }
+
+    function drawRoverCanvas(nowMs) {
+      const canvas = document.getElementById('roverViewCanvas');
+      if (!canvas || state.activeModule !== 'rover') return;
+      resizeCanvasToContainer(canvas);
+      const ctx = canvas.getContext('2d');
+      const w = canvas.width;
+      const h = canvas.height;
+      if (!w || !h) return;
+
+      // Dusty butterscotch Martian sky & rusty regolith horizon
+      const skyGrad = ctx.createLinearGradient(0, 0, 0, h * 0.58);
+      skyGrad.addColorStop(0, '#1e1410');
+      skyGrad.addColorStop(1, '#5c3422');
+      ctx.fillStyle = skyGrad;
+      ctx.fillRect(0, 0, w, h * 0.58);
+
+      const groundGrad = ctx.createLinearGradient(0, h * 0.58, 0, h);
+      groundGrad.addColorStop(0, '#6e371e');
+      groundGrad.addColorStop(1, '#261109');
+      ctx.fillStyle = groundGrad;
+      ctx.fillRect(0, h * 0.58, w, h * 0.42);
+
+      // Perspective terrain grid lines
+      const drift = roverDriving ? ((nowMs * 0.08) % 28) : 0;
+      ctx.strokeStyle = 'rgba(255, 184, 77, 0.25)';
+      ctx.lineWidth = 1;
+      for (let y = h * 0.58 + drift; y < h; y += 28) {
+        ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke();
+      }
+
+      // HUD Heading Tape
+      ctx.fillStyle = '#38e8ff';
+      ctx.font = 'bold 12px monospace';
+      ctx.fillText(`SEV-2 MAST CAM // HDG ${String(state.roverHeadingDeg).padStart(3, '0')}° // DIST ${state.roverDistKm.toFixed(1)} KM`, 14, 24);
+    }
+
+    function drawPathfinderDial() {
+      const canvas = document.getElementById('pathfinderDialCanvas');
+      if (!canvas || state.activeModule !== 'pathfinder') return;
+      resizeCanvasToContainer(canvas);
+      const ctx = canvas.getContext('2d');
+      const w = canvas.width;
+      const h = canvas.height;
+      if (!w || !h) return;
+
+      const cx = w * 0.5;
+      const cy = h * 0.5;
+      const r = Math.min(cx, cy) - 18;
+
+      ctx.clearRect(0, 0, w, h);
+      ctx.strokeStyle = '#24405c';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.stroke();
+
+      ctx.font = 'bold 11px monospace';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+
+      for (let i = 0; i < 16; i++) {
+        const ang = (i * (Math.PI * 2) / 16) - Math.PI / 2;
+        const tx = cx + Math.cos(ang) * (r - 16);
+        const ty = cy + Math.sin(ang) * (r - 16);
+        ctx.fillStyle = i === pfCurrentSector ? '#ffb84d' : '#8ba8c4';
+        ctx.fillText(HEX_CHARS[i], tx, ty);
+      }
+
+      // Camera pointer needle
+      const needleAng = (pfCurrentSector * (Math.PI * 2) / 16) - Math.PI / 2;
+      ctx.strokeStyle = '#ffb84d';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(cx, cy);
+      ctx.lineTo(cx + Math.cos(needleAng) * (r - 32), cy + Math.sin(needleAng) * (r - 32));
+      ctx.stroke();
+
+      ctx.fillStyle = '#38e8ff';
+      ctx.beginPath(); ctx.arc(cx, cy, 6, 0, Math.PI * 2); ctx.fill();
+    }
+
+    function drawModalSimCanvas(nowMs) {
+      const canvas = document.getElementById('modalSimCanvas');
+      if (!canvas || canvas.style.display === 'none' || !modalActiveLog) return;
+      resizeCanvasToContainer(canvas);
+      const ctx = canvas.getContext('2d');
+      const w = canvas.width;
+      const h = canvas.height;
+      if (!w || !h) return;
+
+      ctx.fillStyle = '#040911';
+      ctx.fillRect(0, 0, w, h);
+      ctx.strokeStyle = 'rgba(56, 232, 255, 0.25)';
+      ctx.strokeRect(10, 10, w - 20, h - 20);
+
+      ctx.fillStyle = '#38e8ff';
+      ctx.font = 'bold 12px monospace';
+      ctx.fillText(`HUD ARCHIVE // ${formatSol(modalActiveLog.sol)} // ${modalActiveLog.mode}`, 20, 28);
+
+      ctx.fillStyle = '#38f28d';
+      ctx.textAlign = 'right';
+      ctx.fillText(`PRES ${state.pres.toFixed(1)} kPa | O2 ${state.o2.toFixed(1)}% | H2O ${Math.round(state.h2o)}%`, w - 20, 28);
+      ctx.textAlign = 'left';
+
+      // Animated voice bars
+      const bars = 28;
+      for (let i = 0; i < bars; i++) {
+        const active = modalSimTimer !== null;
+        const amp = active ? (0.2 + 0.65 * Math.abs(Math.sin(nowMs * 0.007 + i * 0.5))) : 0.14;
+        const bh = amp * 68;
+        ctx.fillStyle = '#38e8ff';
+        ctx.fillRect(24 + i * ((w - 48) / bars), h * 0.54 - bh * 0.5, 4, bh);
+      }
+    }
+
+    /* =========================================================================
+       7B. MESSAGING COMMS & CUSTOMIZABLE SETTINGS CONTROLLERS
+       ========================================================================= */
+    function selectCommsChannel(chan) {
+      state.activeChannel = chan;
+      saveState();
+      document.querySelectorAll('.channel-btn').forEach((b) => {
+        b.classList.toggle('active', b.getAttribute('data-chan') === chan);
+      });
+      renderCommsStream();
+    }
+
+    function renderCommsStream() {
+      const chan = state.activeChannel || 'capcom';
+      const stream = document.getElementById('commsMessageStream');
+      if (!stream) return;
+      const list = state.messages?.[chan] || [];
+      stream.innerHTML = list.map((m) => `
+        <div class="msg-bubble ${m.outgoing ? 'outgoing' : ''}">
+          <div class="mono" style="font-size:10px;color:var(--cyan);margin-bottom:2px;">${esc(m.sender)} • ${esc(m.time)}</div>
+          <div>${esc(m.text)}</div>
+        </div>
+      `).join('');
+      stream.scrollTop = stream.scrollHeight;
+    }
+
+    function sendCommsMessage() {
+      const inp = document.getElementById('commsInput');
+      const txt = inp.value.trim();
+      if (!txt) return;
+      inp.value = '';
+      dispatchCommsText(txt);
+    }
+
+    function quickSendPreset(txt) {
+      dispatchCommsText(txt);
+    }
+
+    function dispatchCommsText(txt) {
+      const chan = state.activeChannel || 'capcom';
+      if (!state.messages[chan]) state.messages[chan] = [];
+      const stamp = `${formatSol(state.sol)} // ${formatMtc(state.mtcSeconds).slice(0, 5)} MTC`;
+      state.messages[chan].push({
+        sender: `${state.callsign || 'ADMIN'} (HAB)`,
+        time: stamp,
+        text: txt,
+        outgoing: true
+      });
+      playBeep(780, 0.06);
+      saveState();
+      renderCommsStream();
+
+      setTimeout(() => {
+        const replySender = chan === 'hermes' ? 'HERMES RELAY' : chan === 'rover1' ? 'ROVER-1 AUTO' : 'JPL CAPCOM';
+        state.messages[chan].push({
+          sender: replySender,
+          time: `${formatSol(state.sol)} // ACK`,
+          text: `Telemetry received at ${formatSol(state.sol)} (${state.pres.toFixed(1)} kPa / PWR ${Math.round(state.pwr)}%). Standing by.`,
+          outgoing: false
+        });
+        playBeep(640, 0.06);
+        saveState();
+        renderCommsStream();
+      }, 650);
+    }
+
+    function syncSettingsControls() {
+      const cs = document.getElementById('setCallsignInput');
+      const si = document.getElementById('setSolInput');
+      if (cs) cs.value = state.callsign || 'ADMIN';
+      if (si) si.value = String(state.sol || 18);
+      const o2s = document.getElementById('setO2Slider');
+      const h2os = document.getElementById('setH2OSlider');
+      const press = document.getElementById('setPresSlider');
+      const pwrs = document.getElementById('setPwrSlider');
+      const scs = document.getElementById('setScanlineSlider');
+      const grs = document.getElementById('setGridSlider');
+      if (o2s) o2s.value = String(state.o2);
+      if (h2os) h2os.value = String(state.h2o);
+      if (press) press.value = String(state.pres);
+      if (pwrs) pwrs.value = String(state.pwr);
+      if (scs) scs.value = String(state.scanlineOpacity ?? 12);
+      if (grs) grs.value = String(state.gridOpacity ?? 100);
+      updateCalibrationLabels();
+    }
+
+    function updateCalibrationLabels() {
+      const setVal = (id, text) => { const el = document.getElementById(id); if (el) el.textContent = text; };
+      setVal('setO2Val', `${Number(state.o2).toFixed(1)}%`);
+      setVal('setH2OVal', `${Math.round(state.h2o)}%`);
+      setVal('setPresVal', `${Number(state.pres).toFixed(1)} kPa`);
+      setVal('setPwrVal', `${Math.round(state.pwr)}%`);
+      setVal('setScanlinePct', `${Math.round(state.scanlineOpacity ?? 12)}%`);
+      setVal('setGridPct', `${Math.round(state.gridOpacity ?? 100)}%`);
+    }
+
+    function setHudTheme(theme) {
+      state.hudTheme = theme;
+      saveState();
+      updateTelemetryReadouts();
+      playBeep(700, 0.05);
+      showToast(`HUD THEME SET TO ${theme.toUpperCase()}`);
+    }
+
+    function toggleSoundEffects() {
+      state.soundEnabled = !state.soundEnabled;
+      saveState();
+      updateTelemetryReadouts();
+      if (state.soundEnabled) playBeep(840, 0.06);
+    }
+
+    function setScanlineOpacity(v) {
+      state.scanlineOpacity = Number(v);
+      saveState();
+      updateTelemetryReadouts();
+      updateCalibrationLabels();
+    }
+
+    function setGridOpacity(v) {
+      state.gridOpacity = Number(v);
+      saveState();
+      updateTelemetryReadouts();
+      updateCalibrationLabels();
+    }
+
+    function saveCustomCalibration() {
+      const cs = document.getElementById('setCallsignInput');
+      const si = document.getElementById('setSolInput');
+      const o2s = document.getElementById('setO2Slider');
+      const h2os = document.getElementById('setH2OSlider');
+      const press = document.getElementById('setPresSlider');
+      const pwrs = document.getElementById('setPwrSlider');
+      if (cs && cs.value.trim()) state.callsign = cs.value.trim().toUpperCase();
+      if (si) state.sol = Math.max(1, Number(si.value) || 1);
+      if (o2s) state.o2 = Number(o2s.value);
+      if (h2os) state.h2o = Number(h2os.value);
+      if (press) state.pres = Number(press.value);
+      if (pwrs) state.pwr = Number(pwrs.value);
+      saveState();
+      updateTelemetryReadouts();
+      updateCalibrationLabels();
+    }
+
+    function applyEclssPreset(preset) {
+      if (preset === 'nominal') {
+        state.o2 = 20.9; state.co2 = 0.04; state.h2o = 84; state.pres = 101.3; state.pwr = 94;
+      } else if (preset === 'botany') {
+        state.o2 = 21.4; state.co2 = 0.03; state.h2o = 92; state.pres = 101.5; state.pwr = 96;
+      } else if (preset === 'storm') {
+        state.o2 = 20.4; state.co2 = 0.07; state.h2o = 76; state.pres = 98.8; state.pwr = 68;
+      }
+      saveState();
+      syncSettingsControls();
+      updateTelemetryReadouts();
+      playBeep(760, 0.07);
+      showToast(`APPLIED ${preset.toUpperCase()} ECLSS PRESET`);
+    }
+
+    function resetSettingsDefaults() {
+      state.hudTheme = 'cyan';
+      state.lowPcMode = true;
+      state.soundEnabled = true;
+      state.scanlineOpacity = 12;
+      state.gridOpacity = 100;
+      state.callsign = 'ADMIN';
+      state.sol = 18;
+      state.o2 = 20.9;
+      state.co2 = 0.04;
+      state.h2o = 84;
+      state.pres = 101.3;
+      state.pwr = 94;
+      saveState();
+      syncSettingsControls();
+      updateTelemetryReadouts();
+      showToast('SETTINGS RESTORED TO DEFAULT');
+    }
+
+    /* =========================================================================
+       8. ADAPTIVE RENDER LOOP (30 FPS IN LOW-PC MODE, 60 FPS IN FULL)
+       ========================================================================= */
+    let lastDrawTime = 0;
+    function masterRenderLoop(nowMs) {
+      if (!document.hidden) {
+        const minInterval = state.lowPcMode ? 32 : 15; // ~30fps vs ~60fps
+        if (nowMs - lastDrawTime >= minInterval) {
+          lastDrawTime = nowMs;
+          frameCount += 1;
+          drawHabHudCanvas(nowMs);
+          drawWaveformCanvas(nowMs);
+          drawRoverCanvas(nowMs);
+          drawPathfinderDial();
+          drawModalSimCanvas(nowMs);
+        }
+      }
+      requestAnimationFrame(masterRenderLoop);
+    }
+
+    function esc(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    window.addEventListener('resize', resizeAllCanvases);
+
+    window.addEventListener('DOMContentLoaded', () => {
+      document.documentElement.setAttribute('data-lowpc', String(state.lowPcMode));
+      buildPathfinderHexGrid();
+      syncSettingsControls();
+      updateTelemetryReadouts();
+      renderArchiveGrid();
+      renderCommsStream();
+      switchModule(state.activeModule || 'hab');
+
+      // 1-second MTC & Rover distance ticker
+      setInterval(() => {
+        if (document.hidden) return;
+        state.mtcSeconds = (state.mtcSeconds + 1) % 88775;
+        if (roverDriving) {
+          state.roverDistKm = Number((state.roverDistKm + 0.01).toFixed(2));
+          state.roverBatt = Math.max(12, state.roverBatt - 0.02);
+        }
+        updateTelemetryReadouts();
+      }, 1000);
+
+      runBootSequence();
+      requestAnimationFrame(masterRenderLoop);
     });
   </script>
 </body>
